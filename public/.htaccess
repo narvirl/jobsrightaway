@@ -23,3 +23,6 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Shared hosting (Hostinger): run on PHP 8.3.
+AddHandler application/x-httpd-alt-php83___lsphp .php

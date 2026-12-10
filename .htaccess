@@ -1,0 +1,7 @@
+# Shared hosting (Hostinger): run this folder on PHP 8.3 and serve the app from public/.
+AddHandler application/x-httpd-alt-php83___lsphp .php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
