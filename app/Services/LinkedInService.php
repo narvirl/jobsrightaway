@@ -41,13 +41,16 @@ class LinkedInService
     /** Returns the authenticated member's person URN, e.g. urn:li:person:ABC123 */
     public function me(string $token): string
     {
-        $res = Http::withToken($token)
-            ->get('https://api.linkedin.com/v2/userinfo');
+        // Try legacy /v2/me first (needs r_liteprofile), fall back to OIDC userinfo sub
+        $legacy = Http::withToken($token)->get('https://api.linkedin.com/v2/me?projection=(id)');
+        if ($legacy->successful() && $legacy->json('id')) {
+            return 'urn:li:person:'.$legacy->json('id');
+        }
 
+        $res = Http::withToken($token)->get('https://api.linkedin.com/v2/userinfo');
         $this->assertOk($res, 'Profile lookup');
 
         $sub = $res->json('sub');
-
         if (! $sub) {
             throw new RuntimeException('Could not read sub from: '.$res->body());
         }
@@ -81,7 +84,11 @@ class LinkedInService
         }
 
         $res = Http::withToken($token)
-            ->withHeaders(['X-Restli-Protocol-Version' => '2.0.0'])
+            ->withHeaders([
+                'X-Restli-Protocol-Version' => '2.0.0',
+                'Content-Type' => 'application/json',
+            ])
+            ->asJson()
             ->post('https://api.linkedin.com/v2/ugcPosts', [
                 'author' => $author,
                 'lifecycleState' => 'PUBLISHED',
