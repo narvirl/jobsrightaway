@@ -1,0 +1,206 @@
+@props([
+    'title' => null,
+    'description' => 'Fresh tech jobs from hundreds of companies, updated every day. Search remote, hybrid and on-site roles by skill, location and job type.',
+    'canonical' => null,
+    'robots' => 'index, follow, max-image-preview:large, max-snippet:-1',
+    'ogType' => 'website',
+])
+
+@php
+    $siteName = config('app.name') === 'Laravel' ? 'JobsRightAway' : config('app.name');
+    $fullTitle = $title ? "{$title} · {$siteName}" : "{$siteName} — Fresh tech jobs, updated daily";
+@endphp
+
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $fullTitle }}</title>
+    <meta name="description" content="{{ \Illuminate\Support\Str::limit($description, 158) }}">
+    <meta name="robots" content="{{ $robots }}">
+    <link rel="canonical" href="{{ $canonical ?? url()->current() }}">
+    <meta property="og:site_name" content="{{ $siteName }}">
+    <meta property="og:type" content="{{ $ogType }}">
+    <meta property="og:url" content="{{ $canonical ?? url()->current() }}">
+    <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) }}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ $fullTitle }}">
+    <meta name="twitter:description" content="{{ \Illuminate\Support\Str::limit($description, 158) }}">
+    <link rel="sitemap" type="application/xml" href="{{ route('sitemap') }}">
+    <meta property="og:title" content="{{ $fullTitle }}">
+    <meta property="og:description" content="{{ \Illuminate\Support\Str::limit($description, 158) }}">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230d1226'/><circle cx='22' cy='10' r='4' fill='%23c8f560'/><path d='M9 21c2 3 8 3 10-1' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+    @fonts
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if (config('ads.adsense_client'))
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}" crossorigin="anonymous"></script>
+    @endif
+    {{ $head ?? '' }}
+</head>
+<body class="min-h-screen font-sans">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn-lime">Skip to content</a>
+
+    @php
+        $user = auth()->user();
+        $navLink = fn (bool $active) => 'relative px-1 py-2 text-sm font-semibold transition '.($active ? 'text-ink-900 after:absolute after:inset-x-0 after:-bottom-[19px] after:h-0.5 after:rounded-full after:bg-brand-600' : 'text-ink-500 hover:text-ink-900');
+        $isRemote = request()->routeIs('jobs.index') && in_array('remote', (array) request('mode'));
+    @endphp
+    <header class="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
+        <div class="container-page flex h-[68px] items-center gap-8">
+            <a href="{{ route('home') }}" class="group flex shrink-0 items-center gap-2.5" aria-label="{{ $siteName }} home">
+                <span class="relative grid size-9 place-items-center rounded-xl bg-ink-900 text-white transition group-hover:rotate-6">
+                    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 15c2 3 8 3 10-1"/></svg>
+                    <span class="absolute -top-1 -right-1 size-3 rounded-full bg-lime-accent ring-2 ring-white"></span>
+                </span>
+                <span class="font-display text-lg font-extrabold tracking-tight text-ink-900">jobs<span class="text-brand-600">right</span>away</span>
+            </a>
+
+            <nav class="hidden h-full items-center gap-7 lg:flex" aria-label="Main">
+                <a href="{{ route('jobs.index') }}" class="{{ $navLink(request()->routeIs('jobs.*') && ! $isRemote) }}">Find Jobs</a>
+                <a href="{{ route('companies.index') }}" class="{{ $navLink(request()->routeIs('companies.*')) }}">Companies</a>
+                <a href="{{ route('jobs.index', ['mode' => ['remote']]) }}" class="{{ $navLink($isRemote) }}">Remote Jobs</a>
+                <details class="group relative" data-dropdown>
+                    <summary class="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink-500 transition hover:text-ink-900 group-open:text-ink-900">
+                        Browse
+                        <svg class="size-4 transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <div class="absolute top-full left-1/2 mt-5 grid w-[640px] -translate-x-1/2 grid-cols-3 gap-6 rounded-2xl border border-ink-100 bg-white p-6 shadow-lift">
+                        <div class="col-span-2">
+                            <p class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">By category</p>
+                            <ul class="grid grid-cols-2 gap-0.5">
+                                @foreach (\App\Enums\JobCategory::cases() as $category)
+                                    @continue($category === \App\Enums\JobCategory::Other)
+                                    <li><a href="{{ route('jobs.index', ['category' => $category->value]) }}" class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-700 hover:bg-ink-50 hover:text-ink-900"><span class="text-base">{{ $category->icon() }}</span>{{ $category->label() }}</a></li>
+                                @endforeach
+                            </ul>
+                        </div>
+                        <div class="space-y-5">
+                            <div>
+                                <p class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">By level</p>
+                                <ul class="space-y-0.5 text-sm">
+                                    @foreach (\App\Enums\ExperienceLevel::cases() as $level)
+                                        <li><a href="{{ route('jobs.index', ['level' => [$level->value]]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50 hover:text-ink-900">{{ $level->label() }}</a></li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                            <div>
+                                <p class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">Quick links</p>
+                                <ul class="space-y-0.5 text-sm">
+                                    <li><a href="{{ route('jobs.index', ['posted' => 1]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Posted today</a></li>
+                                    <li><a href="{{ route('jobs.index', ['type' => ['internship']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Internships</a></li>
+                                    <li><a href="{{ route('jobs.index', ['type' => ['contract']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Contract</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </nav>
+
+            <div class="ml-auto flex items-center gap-2 sm:gap-3">
+                <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 xl:flex">
+                    <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    Job alerts
+                </a>
+
+                @auth
+                    @php($savedCount = count($user->savedJobIds()))
+                    <a href="{{ route('account.saved') }}" class="relative grid size-10 place-items-center rounded-full text-ink-600 transition hover:bg-ink-50 hover:text-ink-900" aria-label="Saved jobs ({{ $savedCount }})">
+                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></svg>
+                        <span data-saved-count @class(['absolute top-0.5 right-0.5 grid min-w-[18px] place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white', 'hidden' => $savedCount === 0])>{{ $savedCount }}</span>
+                    </a>
+                    <details class="relative" data-dropdown>
+                        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full py-1 pr-2 pl-1 transition hover:bg-ink-50">
+                            <span class="grid size-9 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{{ $user->initials() }}</span>
+                            <svg class="hidden size-4 text-ink-400 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <div class="absolute right-0 mt-3 w-64 rounded-2xl border border-ink-100 bg-white p-2 shadow-lift">
+                            <div class="border-b border-ink-100 px-3 pt-2 pb-3">
+                                <p class="truncate text-sm font-bold text-ink-900">{{ $user->name }}</p>
+                                <p class="truncate text-xs text-ink-400">{{ $user->email }}</p>
+                            </div>
+                            <nav class="py-1 text-sm" aria-label="Account">
+                                @foreach ([['account.dashboard', 'Dashboard'], ['account.profile', 'My profile'], ['account.saved', 'Saved jobs'], ['account.settings', 'Settings']] as [$route, $label])
+                                    <a href="{{ route($route) }}" class="block rounded-lg px-3 py-2 text-ink-700 hover:bg-ink-50 hover:text-ink-900">{{ $label }}</a>
+                                @endforeach
+                            </nav>
+                            <form method="POST" action="{{ route('logout') }}" class="border-t border-ink-100 pt-1">
+                                @csrf
+                                <button class="w-full rounded-lg px-3 py-2 text-left text-sm text-ink-700 hover:bg-ink-50">Sign out</button>
+                            </form>
+                        </div>
+                    </details>
+                @else
+                    <a href="{{ route('login') }}" class="hidden rounded-full px-4 py-2 text-sm font-semibold text-ink-700 transition hover:bg-ink-50 sm:inline-flex">Sign in</a>
+                    <a href="{{ route('register') }}" class="btn-dark !py-2 !text-sm">Create account</a>
+                @endauth
+
+                <button type="button" data-toggle="#mobile-nav" class="grid size-10 place-items-center rounded-full text-ink-700 hover:bg-ink-50 lg:hidden" aria-label="Open menu" aria-expanded="false">
+                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <nav id="mobile-nav" class="hidden border-t border-ink-100 bg-white lg:hidden" aria-label="Mobile">
+            <div class="container-page grid gap-1 py-3 text-sm font-semibold text-ink-700">
+                <a href="{{ route('jobs.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Find Jobs</a>
+                <a href="{{ route('companies.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Companies</a>
+                <a href="{{ route('jobs.index', ['mode' => ['remote']]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Remote Jobs</a>
+                <a href="{{ route('home') }}#categories" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Browse categories</a>
+                <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Job alerts</a>
+                @guest
+                    <a href="{{ route('login') }}" class="mt-2 btn-ghost">Sign in</a>
+                @endguest
+            </div>
+        </nav>
+    </header>
+
+    @if (session('status'))
+        <div class="animate-rise fixed top-20 right-4 z-50 max-w-sm" role="status" data-toast>
+            <p class="flex items-center gap-3 rounded-2xl bg-ink-900 px-5 py-3.5 text-sm font-medium text-white shadow-lift">
+                <svg class="size-5 shrink-0 text-lime-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5 9-10"/></svg>
+                {{ session('status') }}
+            </p>
+        </div>
+    @endif
+
+    <main id="main">
+        {{ $slot }}
+    </main>
+
+    <div class="container-page mt-16">
+        <x-ad-slot placement="footer" />
+    </div>
+
+    <footer class="mt-8 bg-ink-950 text-white/60">
+        <div class="container-page grid gap-10 py-14 md:grid-cols-4">
+            <div class="md:col-span-2">
+                <p class="font-display text-2xl font-extrabold text-white">jobs<span class="text-lime-accent">right</span>away</p>
+                <p class="mt-3 max-w-sm text-sm leading-6">Fresh tech roles from hundreds of company career pages and job boards, refreshed every single day. You always apply on the employer’s own site.</p>
+            </div>
+            <div>
+                <p class="mb-3 text-sm font-semibold text-white">Explore</p>
+                <ul class="space-y-2 text-sm">
+                    <li><a class="hover:text-white" href="{{ route('jobs.index') }}">All jobs</a></li>
+                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['mode' => ['remote']]) }}">Remote jobs</a></li>
+                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['type' => ['internship']]) }}">Internships</a></li>
+                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['posted' => 1]) }}">Posted today</a></li>
+                </ul>
+            </div>
+            <div>
+                <p class="mb-3 text-sm font-semibold text-white">Company</p>
+                <ul class="space-y-2 text-sm">
+                    <li><a class="hover:text-white" href="{{ route('about') }}">About</a></li>
+                    <li><a class="hover:text-white" href="{{ route('privacy') }}">Privacy & cookies</a></li>
+                    <li><a class="hover:text-white" href="{{ route('companies.index') }}">Companies</a></li>
+                    <li><a class="hover:text-white" href="{{ auth()->check() ? route('account.dashboard') : route('register') }}">{{ auth()->check() ? 'My account' : 'Create account' }}</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="border-t border-white/10">
+            <p class="container-page py-6 text-xs">© {{ now()->year }} {{ $siteName }}. Listings are aggregated from public sources and belong to their respective employers.</p>
+        </div>
+    </footer>
+</body>
+</html>

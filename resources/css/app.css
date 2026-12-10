@@ -1,0 +1,177 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views';
+@source '../js';
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --font-display: 'Bricolage Grotesque', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    --color-ink-950: #070a17;
+    --color-ink-900: #0d1226;
+    --color-ink-800: #161c38;
+    --color-ink-700: #252c50;
+    --color-ink-500: #5b6283;
+    --color-ink-400: #8a90ab;
+    --color-ink-200: #d9dbe7;
+    --color-ink-100: #ecedf4;
+    --color-ink-50: #f6f6fa;
+
+    --color-brand-700: #4b37e0;
+    --color-brand-600: #5a45f5;
+    --color-brand-500: #6d5dfc;
+    --color-brand-400: #8f84ff;
+    --color-brand-100: #ebe8ff;
+    --color-brand-50: #f4f2ff;
+
+    --color-lime-accent: #c8f560;
+    --color-coral-accent: #ff7a59;
+
+    --radius-card: 1.25rem;
+
+    --shadow-soft: 0 1px 2px rgb(13 18 38 / 0.04), 0 8px 24px -8px rgb(13 18 38 / 0.08);
+    --shadow-lift: 0 2px 4px rgb(13 18 38 / 0.04), 0 18px 40px -12px rgb(76 55 224 / 0.25);
+
+    --animate-float: float 9s ease-in-out infinite;
+    --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+    @keyframes float {
+        0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+        50% { transform: translate3d(0, -24px, 0) scale(1.05); }
+    }
+
+    @keyframes rise {
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-ink-50 text-ink-900 antialiased;
+        overflow-x: clip;
+        font-feature-settings: 'cv11', 'ss01';
+    }
+
+    h1, h2, h3, .font-display {
+        font-family: var(--font-display);
+        letter-spacing: -0.025em;
+    }
+
+    ::selection {
+        @apply bg-lime-accent text-ink-900;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-brand-500;
+    }
+}
+
+@utility container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+    @apply btn bg-brand-600 text-white shadow-lift hover:-translate-y-0.5 hover:bg-brand-700;
+}
+
+@utility btn-dark {
+    @apply btn bg-ink-900 text-white hover:-translate-y-0.5 hover:bg-ink-800;
+}
+
+@utility btn-lime {
+    @apply btn bg-lime-accent text-ink-900 hover:-translate-y-0.5 hover:brightness-95;
+}
+
+@utility btn-ghost {
+    @apply btn border border-ink-200 bg-white text-ink-800 hover:border-ink-400;
+}
+
+@utility card {
+    @apply rounded-card border border-ink-100 bg-white shadow-soft;
+}
+
+@utility chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-ink-100 bg-ink-50 px-3 py-1 text-xs font-medium text-ink-700;
+}
+
+@utility chip-brand {
+    @apply chip border-brand-100 bg-brand-50 text-brand-700;
+}
+
+@utility chip-lime {
+    @apply chip border-transparent bg-lime-accent/70 text-ink-900;
+}
+
+@utility field-label {
+    @apply mb-1.5 block text-sm font-semibold text-ink-800;
+}
+
+@utility field {
+    @apply block w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-sm text-ink-900 shadow-xs transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none;
+}
+
+@utility field-error {
+    @apply mt-1.5 text-xs font-medium text-red-600;
+}
+
+@utility filter-option {
+    @apply flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-sm text-ink-700 transition hover:bg-ink-50;
+
+    & input {
+        @apply size-4 rounded border-ink-200 accent-brand-600;
+    }
+}
+
+@utility eyebrow {
+    @apply text-xs font-bold tracking-[0.18em] text-brand-600 uppercase;
+}
+
+@utility prose-job {
+    & p {
+    @apply mb-4 leading-7 text-ink-700;
+    }
+}
+
+@utility bg-grid {
+    background-image:
+        linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+@utility text-gradient {
+    @apply bg-gradient-to-r from-lime-accent via-white to-brand-400 bg-clip-text text-transparent;
+}
+
+/* Ad slots: always labelled, kept clear of buttons to avoid accidental clicks (AdSense policy). */
+@utility ad-slot {
+    @apply relative my-2 flex w-full flex-col items-center overflow-hidden;
+}
+
+@utility ad-slot-label {
+    @apply mb-1 text-[10px] font-semibold tracking-[0.2em] text-ink-400 uppercase;
+}
+
+@utility ad-slot-placeholder {
+    @apply flex w-full items-center justify-center rounded-xl border-2 border-dashed border-ink-200 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgb(236_237_244/0.6)_10px,rgb(236_237_244/0.6)_20px)] text-xs font-medium text-ink-400;
+}
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}

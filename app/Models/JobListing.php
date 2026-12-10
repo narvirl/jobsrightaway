@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ExperienceLevel;
+use App\Enums\JobCategory;
+use App\Enums\JobType;
+use App\Enums\WorkMode;
+use Database\Factories\JobListingFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
+
+#[Fillable([
+    'external_id', 'source', 'title', 'slug', 'company', 'location', 'work_mode', 'job_type',
+    'experience_level', 'category', 'salary', 'experience', 'description', 'apply_url',
+    'posted_at', 'last_seen_at', 'is_active',
+])]
+class JobListing extends Model
+{
+    /** @use HasFactory<JobListingFactory> */
+    use HasFactory;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, mixed>
+     */
+    protected function casts(): array
+    {
+        return [
+            'work_mode' => WorkMode::class,
+            'job_type' => JobType::class,
+            'experience_level' => ExperienceLevel::class,
+            'category' => JobCategory::class,
+            'posted_at' => 'date',
+            'last_seen_at' => 'datetime',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    /**
+     * @return BelongsToMany<Skill, $this>
+     */
+    public function skills(): BelongsToMany
+    {
+        return $this->belongsToMany(Skill::class);
+    }
+
+    #[Scope]
+    protected function active(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+
+    /**
+     * Apply the public search filters (all optional) coming from the jobs page query string.
+     *
+     * @param  array{q?: ?string, location?: ?string, type?: array<int, string>, mode?: array<int, string>, level?: array<int, string>, category?: ?string, skills?: array<int, string>, posted?: ?int, salary?: bool, company?: ?string}  $filters
+     */
+    #[Scope]
+    protected function filter(Builder $query, array $filters): void
+    {
+        if ($keywords = trim((string) ($filters['q'] ?? ''))) {
+            foreach (preg_split('/\s+/', $keywords) as $term) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
+                $query->where(function (Builder $inner) use ($like) {
+                    $inner->where('title', 'like', $like)
+                        ->orWhere('company', 'like', $like)
+                        ->orWhereHas('skills', fn (Builder $skill) => $skill->where('name', 'like', $like));
+                });
+            }
+        }
+
+        if ($location = trim((string) ($filters['location'] ?? ''))) {
+            $query->where(function (Builder $inner) use ($location) {
+                $inner->where('location', 'like', "%{$location}%");
+                if (Str::contains(Str::lower($location), 'remote')) {
+                    $inner->orWhere('work_mode', WorkMode::Remote);
+                }
+            });
+        }
+
+        foreach (['type' => 'job_type', 'mode' => 'work_mode', 'level' => 'experience_level'] as $param => $column) {
+            if (! empty($filters[$param])) {
+                $query->whereIn($column, (array) $filters[$param]);
+            }
+        }
+
+        if (! empty($filters['category'])) {
+            $query->where('category', $filters['category']);
+        }
+
+        foreach ((array) ($filters['skills'] ?? []) as $skillSlug) {
+            $query->whereHas('skills', fn (Builder $skill) => $skill->where('slug', $skillSlug));
+        }
+
+        if (! empty($filters['posted'])) {
+            $query->where('posted_at', '>=', now()->subDays((int) $filters['posted'])->toDateString());
+        }
+
+        if (! empty($filters['salary'])) {
+            $query->whereNotNull('salary')->where('salary', '!=', '');
+        }
+
+        if (! empty($filters['company'])) {
+            $query->where('company', $filters['company']);
+        }
+    }
+
+    /**
+     * A short plain-text teaser for cards and meta descriptions.
+     */
+    public function excerpt(int $length = 180): string
+    {
+        return Str::limit((string) $this->description, $length);
+    }
+
+    /**
+     * The company's initials, used for the generated logo tile.
+     */
+    public function companyInitials(): string
+    {
+        return Str::upper(Str::substr(Str::of($this->company)->replaceMatches('/[^A-Za-z0-9 ]/', '')->explode(' ')->filter()->map(fn ($word) => $word[0])->take(2)->implode(''), 0, 2)) ?: 'J';
+    }
+
+    /**
+     * A stable hue for the company tile so every company gets its own colour.
+     */
+    public function companyHue(): int
+    {
+        return crc32(Str::lower($this->company)) % 360;
+    }
+
+    /**
+     * Whether the listing was posted in the last 3 days.
+     */
+    public function isFresh(): bool
+    {
+        return $this->posted_at !== null && $this->posted_at->greaterThanOrEqualTo(now()->subDays(3)->startOfDay());
+    }
+
+    /**
+     * Paragraphs for the detail page; scraped descriptions arrive as one long line.
+     *
+     * @return list<string>
+     */
+    public function descriptionParagraphs(): array
+    {
+        $text = (string) $this->description;
+        $text = preg_replace('/\s+(?=(Responsibilities|Requirements|Qualifications|About (?:the|us|you)|What you|Who you|Benefits|Nice to have|You will|We offer|Your role)\b)/i', "\n\n", $text);
+        $text = preg_replace('/(?<=[.!?])\s+(?=[•·▪-]\s)/u', "\n", $text);
+
+        $paragraphs = [];
+        foreach (array_filter(array_map('trim', explode("\n\n", $text))) as $block) {
+            // Scraped text has lost its line breaks; regroup long blocks into a few sentences each.
+            $current = '';
+            foreach (preg_split('/(?<=[.!?])\s+(?=[A-Z])/u', $block) as $sentence) {
+                $current = trim($current.' '.$sentence);
+                if (mb_strlen($current) >= 420) {
+                    $paragraphs[] = $current;
+                    $current = '';
+                }
+            }
+            if ($current !== '') {
+                $paragraphs[] = $current;
+            }
+        }
+
+        return $paragraphs;
+    }
+}

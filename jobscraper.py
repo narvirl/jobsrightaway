@@ -1,0 +1,848 @@
+#!/usr/bin/env python3
+"""
+jobscraper.py - one CLI to collect job postings from several job sites.
+
+Sites: see SCRAPERS at the bottom (30 sources: APIs, ATS boards, India + global boards)
+
+Setup:
+    pip install requests beautifulsoup4 playwright
+    playwright install chromium
+
+Examples:
+    python jobscraper.py -q "flutter developer" -l India
+    python jobscraper.py -q "flutter developer" --sites naukri,hiringcafe --pages 3
+    python jobscraper.py -q flutter --sites greenhouse --greenhouse-boards airbnb,stripe,figma
+    python jobscraper.py -q "flutter developer" -l Dubai --sites naukrigulf --headed
+
+Output: jobs_<timestamp>.csv and .json (change with --out).
+
+NOTE: Respect each site's Terms of Service / robots.txt. Keep --delay polite and
+use this for personal job hunting, not bulk redistribution. Greenhouse uses its
+official public API; the others are best-effort HTML scraping and may break or be
+blocked (Indeed and Naukri especially run bot protection).
+"""
+import argparse
+import csv
+import json
+import random
+import re
+import sys
+import time
+from dataclasses import dataclass, asdict, fields
+from datetime import datetime
+from urllib.parse import quote, quote_plus, urljoin
+
+import requests
+from bs4 import BeautifulSoup
+
+DESC_LEN = 5000
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+
+
+# ----------------------------------------------------------------- model
+@dataclass
+class Job:
+    source: str
+    title: str
+    company: str = ""
+    location: str = ""
+    url: str = ""
+    posted: str = ""
+    salary: str = ""
+    experience: str = ""
+    description: str = ""
+    job_type: str = ""
+    tags: str = ""
+
+
+def clean(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def slugify(s):
+    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")
+
+
+# --------------------------------------------------------------- fetching
+class Fetcher:
+    def __init__(self, headless=True, delay=(2.0, 5.0)):
+        self.headless = headless
+        self.delay = delay
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"})
+        self._pw = self._browser = self._ctx = None
+
+    def polite(self):
+        time.sleep(random.uniform(*self.delay))
+
+    def static(self, url, **kw):
+        r = self.session.get(url, timeout=30, **kw)
+        r.raise_for_status()
+        return r
+
+    def _start(self):
+        if self._ctx:
+            return
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            raise RuntimeError("Playwright missing: pip install playwright && playwright install chromium")
+        self._pw = sync_playwright().start()
+        self._browser = self._pw.chromium.launch(headless=self.headless)
+        self._ctx = self._browser.new_context(user_agent=UA, locale="en-US",
+                                              viewport={"width": 1366, "height": 900})
+
+    def rendered(self, url, wait_selector=None, capture_json=False):
+        """Load a page in a real browser. Returns (html, [json payloads seen])."""
+        self._start()
+        page = self._ctx.new_page()
+        captured = []
+        if capture_json:
+            def on_response(resp):
+                try:
+                    if "json" in resp.headers.get("content-type", ""):
+                        captured.append(resp.json())
+                except Exception:
+                    pass
+            page.on("response", on_response)
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            if wait_selector:
+                try:
+                    page.wait_for_selector(wait_selector, timeout=15000)
+                except Exception:
+                    pass
+            else:
+                page.wait_for_timeout(4000)
+            for _ in range(3):  # trigger lazy loading
+                page.mouse.wheel(0, 2500)
+                page.wait_for_timeout(1000)
+            html = page.content()
+        finally:
+            page.close()
+        return html, captured
+
+    def close(self):
+        for obj in (self._ctx, self._browser):
+            try:
+                obj and obj.close()
+            except Exception:
+                pass
+        if self._pw:
+            self._pw.stop()
+
+
+# ---------------------------------------------------------------- helpers
+def text_of(node, selectors):
+    for sel in selectors:
+        el = node.select_one(sel)
+        if el and clean(el.get_text()):
+            return clean(el.get_text())
+    return ""
+
+
+def parse_jsonld(soup, source):
+    """Many job pages embed schema.org JobPosting data - the most stable source."""
+    jobs = []
+
+    def walk(o):
+        if isinstance(o, list):
+            for i in o:
+                walk(i)
+        elif isinstance(o, dict):
+            t = o.get("@type")
+            if t == "JobPosting" or (isinstance(t, list) and "JobPosting" in t):
+                org = o.get("hiringOrganization") or {}
+                loc = o.get("jobLocation") or {}
+                if isinstance(loc, list):
+                    loc = loc[0] if loc else {}
+                addr = (loc.get("address") or {}) if isinstance(loc, dict) else {}
+                jobs.append(Job(
+                    source=source, title=clean(o.get("title")),
+                    company=clean(org.get("name") if isinstance(org, dict) else str(org)),
+                    location=clean(", ".join(filter(None, [addr.get("addressLocality"),
+                                                           addr.get("addressRegion"),
+                                                           addr.get("addressCountry") if isinstance(addr.get("addressCountry"), str) else ""]))),
+                    url=o.get("url", ""), posted=o.get("datePosted", ""),
+                    description=clean(BeautifulSoup(o.get("description", ""), "html.parser").get_text())[:DESC_LEN]))
+            for v in o.values():
+                walk(v)
+
+    for tag in soup.select('script[type="application/ld+json"]'):
+        try:
+            walk(json.loads(tag.string or ""))
+        except Exception:
+            pass
+    return jobs
+
+
+def heuristic_cards(soup, source, base, link_hint):
+    """Fallback: treat every link whose href looks like a job link as a posting."""
+    jobs, seen = [], set()
+    for a in soup.find_all("a", href=True):
+        href = urljoin(base, a["href"])
+        title = clean(a.get_text())
+        if not re.search(link_hint, href) or len(title) < 5 or href in seen:
+            continue
+        seen.add(href)
+        card = a
+        for _ in range(4):  # climb to the card container
+            if card.parent and card.parent.name not in ("body", "html", "main"):
+                card = card.parent
+        jobs.append(Job(source=source, title=title, url=href,
+                        description=clean(card.get_text())[:300]))
+    return jobs
+
+
+TITLE_KEYS = ("title", "job_title", "jobTitle", "position", "jobName")
+URL_KEYS = ("url", "apply_url", "applyUrl", "job_url", "jobUrl", "jdURL", "absolute_url", "link")
+COMPANY_KEYS = ("company", "companyName", "company_name", "employer", "company_name_display")
+LOC_KEYS = ("location", "locations", "formatted_workplace_location", "placeholders")
+
+
+def _s(v):
+    if isinstance(v, dict):
+        v = v.get("name") or v.get("display_name") or ""
+    if isinstance(v, list):
+        v = ", ".join(_s(x) for x in v[:3])
+    return clean(str(v)) if v else ""
+
+
+def harvest_json(obj, source, base):
+    """Recursively find job-looking dicts in captured XHR/JSON responses."""
+    out = []
+
+    def walk(o):
+        if isinstance(o, list):
+            for i in o:
+                walk(i)
+        elif isinstance(o, dict):
+            flat = dict(o)
+            for v in o.values():  # merge one nested level (e.g. job_information)
+                if isinstance(v, dict):
+                    for k, vv in v.items():
+                        flat.setdefault(k, vv)
+            title = next((_s(flat[k]) for k in TITLE_KEYS if flat.get(k)), "")
+            url = next((_s(flat[k]) for k in URL_KEYS if flat.get(k)), "")
+            if title and url.startswith(("http", "/")):
+                out.append(Job(
+                    source=source, title=title, url=urljoin(base, url),
+                    company=next((_s(flat[k]) for k in COMPANY_KEYS if flat.get(k)), ""),
+                    location=next((_s(flat[k]) for k in LOC_KEYS if flat.get(k)), ""),
+                    posted=_s(flat.get("datePosted") or flat.get("created") or flat.get("posted_at")),
+                    salary=_s(flat.get("salary") or flat.get("compensation")),
+                ))
+            for v in o.values():
+                walk(v)
+
+    walk(obj)
+    return out
+
+
+# ---------------------------------------------------------------- scrapers
+def scrape_greenhouse(f, a):
+    """Official public Job Board API - reliable. Needs company board slugs."""
+    if not a.greenhouse_boards:
+        print("  [greenhouse] pass --greenhouse-boards slug1,slug2 (the slug in boards.greenhouse.io/<slug>)")
+        return []
+    jobs = []
+    for slug in a.greenhouse_boards.split(","):
+        slug = slug.strip()
+        try:
+            data = f.static(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true").json()
+        except Exception as e:
+            print(f"  [greenhouse] {slug}: {e}")
+            continue
+        for j in data.get("jobs", []):
+            title, loc = j.get("title", ""), (j.get("location") or {}).get("name", "")
+            if not want(a, title) or not loc_ok(a, loc):
+                continue
+            desc = BeautifulSoup(j.get("content", ""), "html.parser").get_text()
+            jobs.append(Job("greenhouse", clean(title), slug, loc, j.get("absolute_url", ""),
+                            j.get("updated_at", ""), description=clean(desc)[:DESC_LEN]))
+        f.polite()
+    return jobs
+
+
+def scrape_naukri(f, a):
+    jobs = []
+    for p in range(1, a.pages + 1):
+        loc = f"-in-{slugify(a.location)}" if a.location else ""
+        url = (f"https://www.naukri.com/{slugify(a.query)}-jobs{loc}{'-%d' % p if p > 1 else ''}"
+               f"?k={quote_plus(a.query)}&l={quote_plus(a.location or '')}")
+        html, _ = f.rendered(url, wait_selector="div.srp-jobtuple-wrapper")
+        soup = BeautifulSoup(html, "html.parser")
+        cards = soup.select("div.srp-jobtuple-wrapper")
+        for c in cards:
+            link = c.select_one("a.title")
+            if not link:
+                continue
+            jobs.append(Job("naukri", clean(link.get_text()),
+                            text_of(c, ["a.comp-name", ".comp-name"]),
+                            text_of(c, ["span.locWdth", ".loc-wrap .locWdth"]),
+                            link.get("href", ""), text_of(c, ["span.job-post-day"]),
+                            text_of(c, ["span.sal-wrap", ".sal"]), text_of(c, ["span.expwdth"]),
+                            text_of(c, ["span.job-desc", ".job-desc"])))
+        if not cards:
+            jobs += parse_jsonld(soup, "naukri") or heuristic_cards(soup, "naukri", url, r"/job-listings-")
+        f.polite()
+    return jobs
+
+
+def scrape_naukrigulf(f, a):
+    jobs = []
+    for p in range(1, a.pages + 1):
+        loc = f"-in-{slugify(a.location)}" if a.location else ""
+        url = f"https://www.naukrigulf.com/{slugify(a.query)}-jobs{loc}{'-%d' % p if p > 1 else ''}"
+        html, cap = f.rendered(url, capture_json=True)
+        soup = BeautifulSoup(html, "html.parser")
+        found = parse_jsonld(soup, "naukrigulf")
+        for payload in cap:
+            found += harvest_json(payload, "naukrigulf", "https://www.naukrigulf.com")
+        found = found or heuristic_cards(soup, "naukrigulf", url, r"-jobs-?.*\d{5,}|/job/")
+        jobs += found
+        f.polite()
+    return jobs
+
+
+def scrape_indeed(f, a):
+    jobs = []
+    for p in range(a.pages):
+        url = (f"https://{a.indeed_domain}/jobs?q={quote_plus(a.query)}"
+               f"&l={quote_plus(a.location or '')}&start={p * 10}")
+        html, _ = f.rendered(url, wait_selector="div.job_seen_beacon")
+        soup = BeautifulSoup(html, "html.parser")
+        cards = soup.select("div.job_seen_beacon")
+        if not cards:
+            print("  [indeed] no results - probably blocked by bot protection (try --headed)")
+            break
+        for c in cards:
+            link = c.select_one("h2.jobTitle a")
+            if not link:
+                continue
+            jobs.append(Job("indeed", clean(link.get_text()),
+                            text_of(c, ['[data-testid="company-name"]']),
+                            text_of(c, ['[data-testid="text-location"]']),
+                            urljoin(f"https://{a.indeed_domain}", link.get("href", "")),
+                            text_of(c, ["span.date", '[data-testid="myJobsStateDate"]']),
+                            text_of(c, ['[data-testid="attribute_snippet_testid"]', ".salary-snippet-container"]),
+                            description=text_of(c, [".underShelfFooter", "ul"])[:300]))
+        f.polite()
+    return jobs
+
+
+def scrape_michaelpage(f, a):
+    jobs = []
+    base = f"https://www.michaelpage.{a.michaelpage_tld}"
+    for p in range(a.pages):
+        url = f"{base}/jobs?search={quote_plus(a.query)}&page={p}"
+        html, cap = f.rendered(url, capture_json=True)
+        soup = BeautifulSoup(html, "html.parser")
+        found = parse_jsonld(soup, "michaelpage")
+        for payload in cap:
+            found += harvest_json(payload, "michaelpage", base)
+        found = found or heuristic_cards(soup, "michaelpage", base, r"/job-detail/|/jobs/.+-\d+|/job/")
+        if a.location:
+            found = [j for j in found if a.location.lower() in (j.location + j.description).lower()] or found
+        jobs += found
+        f.polite()
+    return jobs
+
+
+def scrape_hiringcafe(f, a):
+    state = quote(json.dumps({"searchQuery": a.query}))
+    url = f"https://hiring.cafe/?searchState={state}"
+    html, cap = f.rendered(url, capture_json=True)
+    jobs = []
+    for payload in cap:
+        jobs += harvest_json(payload, "hiringcafe", "https://hiring.cafe")
+    if not jobs:
+        soup = BeautifulSoup(html, "html.parser")
+        jobs = parse_jsonld(soup, "hiringcafe") or heuristic_cards(soup, "hiringcafe", url, r"/viewjob/|/job/")
+    if a.location:
+        jobs = [j for j in jobs if not j.location or a.location.lower() in j.location.lower()]
+    return jobs
+
+
+# ============================================================ IT keyword sets
+IT_CORE = ["software engineer", "developer", "devops", "data engineer",
+           "qa engineer", "full stack", "mobile developer", "cloud engineer"]
+IT_TERMS = ["software", "developer", "engineer", "devops", "sre", "data scientist",
+            "data engineer", "machine learning", "qa", "sdet", "android", "ios", "flutter",
+            "react", "node", "java", "python", ".net", "golang", "cloud", "full stack",
+            "frontend", "front-end", "backend", "back-end", "cyber", "security engineer",
+            "programmer", "architect", "ui/ux", "database", "dba", "sysadmin", "it support"]
+
+
+def want(a, *texts):
+    """True if the text matches any search term (used by feeds that return everything)."""
+    blob = " ".join(t or "" for t in texts).lower()
+    terms = a.match_terms
+    if not terms:
+        return True
+    if a.match_terms is IT_TERMS:
+        return any(t in blob for t in terms)
+    return any(all(w in blob for w in t.lower().split()) for t in terms)
+
+
+def loc_ok(a, loc):
+    if not a.strict_location or not a.location:
+        return True
+    l = (loc or "").lower()
+    return a.location.lower() in l or "remote" in l or not l
+
+
+def getj(f, url, **kw):
+    try:
+        r = f.session.get(url, timeout=30, **kw)
+        return r.json() if r.status_code == 200 else None
+    except Exception:
+        return None
+
+
+def epoch(ms):
+    try:
+        return datetime.fromtimestamp(int(ms) / (1000 if int(ms) > 1e11 else 1)).strftime("%Y-%m-%d")
+    except Exception:
+        return ""
+
+
+def strip_html(s, n=None):
+    return clean(BeautifulSoup(s or "", "html.parser").get_text(" "))[:n or DESC_LEN]
+
+
+def norm_date(v):
+    """Best-effort: turn any date the sources give us into YYYY-MM-DD ('' if unknown)."""
+    v = clean(str(v or ""))
+    if not v:
+        return ""
+    if re.match(r"^\d{4}-\d{2}-\d{2}", v):
+        return v[:10]
+    if v.isdigit():
+        return epoch(v)
+    try:
+        from email.utils import parsedate_to_datetime
+        return parsedate_to_datetime(v).strftime("%Y-%m-%d")
+    except Exception:
+        pass
+    m = re.search(r"(\d+)\+?\s*(hour|day|week|month)", v, re.I)
+    if m:
+        from datetime import timedelta
+        n, unit = int(m.group(1)), m.group(2).lower()
+        days = {"hour": 0, "day": 1, "week": 7, "month": 30}[unit] * n
+        return (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+    if re.search(r"just now|today|few hours", v, re.I):
+        return datetime.now().strftime("%Y-%m-%d")
+    return ""
+
+
+# ================================================= BULK feeds / APIs (no browser)
+DEFAULT_BOARDS = """stripe airbnb figma databricks cloudflare datadog gitlab coinbase robinhood
+discord pinterest instacart anthropic vercel mongodb elastic twilio okta dropbox reddit
+squarespace asana lyft doordash gusto brex flexport samsara toast roblox duolingo
+openai linear ramp notion plaid retool deel remote cred meesho razorpay postman
+browserstack zeta groww phonepe freshworks zoho swiggy dream11 sharechat""".split()
+
+
+def scrape_ats(f, a):
+    """Try Greenhouse, Lever, Ashby, Workable, SmartRecruiters for every company slug."""
+    slugs = [s.strip() for s in (a.boards or "").split(",") if s.strip()] or DEFAULT_BOARDS
+    if a.boards_file:
+        slugs += [l.strip() for l in open(a.boards_file) if l.strip() and not l.startswith("#")]
+    jobs = []
+    for slug in dict.fromkeys(slugs):
+        got = []
+        d = getj(f, f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true")
+        for j in (d or {}).get("jobs", []):
+            got.append(Job("ats:greenhouse", clean(j.get("title")), slug, (j.get("location") or {}).get("name", ""),
+                           j.get("absolute_url", ""), j.get("updated_at", ""), description=strip_html(j.get("content"))))
+        d = getj(f, f"https://api.lever.co/v0/postings/{slug}?mode=json")
+        for j in d if isinstance(d, list) else []:
+            c = j.get("categories") or {}
+            got.append(Job("ats:lever", clean(j.get("text")), slug, c.get("location", ""), j.get("hostedUrl", ""),
+                           epoch(j.get("createdAt")), description=clean(j.get("descriptionPlain"))[:DESC_LEN]))
+        d = getj(f, f"https://api.ashbyhq.com/posting-api/job-board/{slug}")
+        for j in (d or {}).get("jobs", []):
+            got.append(Job("ats:ashby", clean(j.get("title")), slug, j.get("location", ""), j.get("jobUrl", ""),
+                           (j.get("publishedAt") or "")[:10], description=clean(j.get("descriptionPlain"))[:DESC_LEN]))
+        d = getj(f, f"https://apply.workable.com/api/v1/widget/accounts/{slug}?details=true")
+        for j in (d or {}).get("jobs", []):
+            got.append(Job("ats:workable", clean(j.get("title")), slug,
+                           ", ".join(filter(None, [j.get("city"), j.get("country")])), j.get("url", ""),
+                           j.get("published_on", ""), description=strip_html(j.get("description"))))
+        d = getj(f, f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100")
+        for j in (d or {}).get("content", []):
+            loc = j.get("location") or {}
+            got.append(Job("ats:smartrecruiters", clean(j.get("name")), (j.get("company") or {}).get("name", slug),
+                           ", ".join(filter(None, [loc.get("city"), loc.get("country")])),
+                           f"https://jobs.smartrecruiters.com/{slug}/{j.get('id')}", (j.get("releasedDate") or "")[:10]))
+        got = [j for j in got if want(a, j.title) and loc_ok(a, j.location)]
+        if got:
+            print(f"    {slug}: {len(got)}")
+        jobs += got
+        time.sleep(0.3)
+    return jobs
+
+
+def scrape_remoteok(f, a):
+    d = getj(f, "https://remoteok.com/api") or []
+    return [Job("remoteok", clean(j.get("position")), clean(j.get("company")), j.get("location") or "Remote",
+                j.get("url", ""), (j.get("date") or "")[:10],
+                f"{j.get('salary_min', '')}-{j.get('salary_max', '')} USD" if j.get("salary_min") else "",
+                description=strip_html(j.get("description")), tags=", ".join(j.get("tags") or []))
+            for j in d if isinstance(j, dict) and j.get("position")
+            and want(a, j.get("position"), " ".join(j.get("tags") or []))]
+
+
+def scrape_weworkremotely(f, a):
+    import xml.etree.ElementTree as ET
+    feeds = ["remote-programming-jobs", "remote-full-stack-programming-jobs", "remote-back-end-programming-jobs",
+             "remote-front-end-programming-jobs", "remote-devops-sysadmin-jobs", "remote-data-science-jobs"]
+    jobs = []
+    for fd in feeds:
+        try:
+            root = ET.fromstring(f.static(f"https://weworkremotely.com/categories/{fd}.rss").content)
+        except Exception:
+            continue
+        for it in root.iter("item"):
+            t = clean(it.findtext("title"))
+            comp, _, title = t.partition(":")
+            title = clean(title) or t
+            if want(a, title):
+                jobs.append(Job("weworkremotely", title, clean(comp), clean(it.findtext("region")) or "Remote",
+                                it.findtext("link", ""), clean(it.findtext("pubDate")),
+                                description=strip_html(it.findtext("description")),
+                                job_type=clean(it.findtext("type")), tags=clean(it.findtext("category"))))
+        time.sleep(0.5)
+    return jobs
+
+
+def scrape_arbeitnow(f, a):
+    jobs = []
+    for p in range(1, a.pages * 2 + 1):
+        d = getj(f, f"https://www.arbeitnow.com/api/job-board-api?page={p}")
+        if not d or not d.get("data"):
+            break
+        for j in d["data"]:
+            if want(a, j.get("title"), " ".join(j.get("tags") or [])):
+                jobs.append(Job("arbeitnow", clean(j.get("title")), clean(j.get("company_name")),
+                                ("Remote - " if j.get("remote") else "") + clean(j.get("location")),
+                                j.get("url", ""), epoch(j.get("created_at")), description=strip_html(j.get("description")),
+                                job_type=", ".join(j.get("job_types") or []), tags=", ".join(j.get("tags") or [])))
+    return jobs
+
+
+def scrape_himalayas(f, a):
+    jobs = []
+    for p in range(a.pages * 3):
+        d = getj(f, f"https://himalayas.app/jobs/api?limit=20&offset={p * 20}")
+        if not d or not d.get("jobs"):
+            break
+        for j in d["jobs"]:
+            if want(a, j.get("title"), " ".join(j.get("categories") or [])):
+                jobs.append(Job("himalayas", clean(j.get("title")), clean(j.get("companyName")),
+                                ", ".join(j.get("locationRestrictions") or []) or "Remote",
+                                j.get("applicationLink") or j.get("guid", ""), epoch(j.get("pubDate")),
+                                f"{j.get('minSalary') or ''}-{j.get('maxSalary') or ''}" if j.get("minSalary") else "",
+                                description=strip_html(j.get("description")) or clean(j.get("excerpt")),
+                                job_type=clean(j.get("employmentType")), tags=", ".join(j.get("categories") or [])))
+        time.sleep(0.5)
+    return jobs
+
+
+def scrape_themuse(f, a):
+    jobs = []
+    for cat in ["Software Engineering", "Data and Analytics", "Data Science", "IT", "Computer and IT", "QA"]:
+        for p in range(1, a.pages + 1):
+            d = getj(f, f"https://www.themuse.com/api/public/jobs?category={quote(cat)}&page={p}")
+            if not d or not d.get("results"):
+                break
+            for j in d["results"]:
+                if want(a, j.get("name")):
+                    jobs.append(Job("themuse", clean(j.get("name")), (j.get("company") or {}).get("name", ""),
+                                    ", ".join(l.get("name", "") for l in j.get("locations", [])),
+                                    (j.get("refs") or {}).get("landing_page", ""), (j.get("publication_date") or "")[:10],
+                                    description=strip_html(j.get("contents")),
+                                    tags=", ".join(c.get("name", "") for c in j.get("categories", []))))
+    return jobs
+
+
+def scrape_hnhiring(f, a):
+    """Hacker News monthly 'Who is hiring?' thread - thousands of tech jobs."""
+    d = getj(f, "https://hn.algolia.com/api/v1/search_by_date?query=%22Who%20is%20hiring%22"
+                "&tags=story,author_whoishiring&hitsPerPage=5")
+    hit = next((h for h in (d or {}).get("hits", []) if h.get("title", "").lower().startswith("ask hn: who is hiring")), None)
+    if not hit:
+        return []
+    sid, jobs = hit["objectID"], []
+    for p in range(a.pages * 2):
+        d = getj(f, f"https://hn.algolia.com/api/v1/search?tags=comment,story_{sid}&hitsPerPage=500&page={p}")
+        if not d or not d.get("hits"):
+            break
+        for c in d["hits"]:
+            if str(c.get("parent_id")) != str(sid):
+                continue
+            txt = strip_html((c.get("comment_text") or "").replace("<p>", " \n "), 1500)
+            first = clean(txt.split("|")[0] if "|" in txt[:200] else txt[:80])
+            # real postings follow the "Company | Role | Location" convention; skip job-seekers & chatter
+            if "|" not in txt[:250] or re.search(r"willing to relocate|seeking work|looking for work", txt[:300], re.I):
+                continue
+            if txt and want(a, txt):
+                parts = [clean(x) for x in txt[:250].split("|")]
+                jobs.append(Job("hn-whoishiring", clean(" | ".join(parts[1:3])) or first, parts[0],
+                                next((x for x in parts if re.search(r"remote|onsite|hybrid", x, re.I)), ""),
+                                f"https://news.ycombinator.com/item?id={c['objectID']}",
+                                (c.get("created_at") or "")[:10], description=txt))
+    return jobs
+
+
+# ======================================== per-query API / HTML sources
+def scrape_remotive(f, a):
+    d = getj(f, f"https://remotive.com/api/remote-jobs?search={quote_plus(a.query)}&limit=200") or {}
+    return [Job("remotive", clean(j.get("title")), clean(j.get("company_name")),
+                clean(j.get("candidate_required_location")), j.get("url", ""),
+                (j.get("publication_date") or "")[:10], clean(j.get("salary")),
+                description=strip_html(j.get("description")), job_type=clean(j.get("job_type")),
+                tags=", ".join(j.get("tags") or [])) for j in d.get("jobs", [])]
+
+
+def scrape_jobicy(f, a):
+    d = getj(f, f"https://jobicy.com/api/v2/remote-jobs?count=50&tag={quote_plus(a.query)}") or {}
+    return [Job("jobicy", clean(j.get("jobTitle")), clean(j.get("companyName")), clean(j.get("jobGeo")),
+                j.get("url", ""), (j.get("pubDate") or "")[:10],
+                f"{j.get('annualSalaryMin') or ''}-{j.get('annualSalaryMax') or ''} {j.get('salaryCurrency') or ''}"
+                if j.get("annualSalaryMin") else "", description=strip_html(j.get("jobDescription")),
+                job_type=", ".join(j.get("jobType") or []) if isinstance(j.get("jobType"), list) else clean(j.get("jobType")),
+                tags=", ".join(j.get("jobIndustry") or []) if isinstance(j.get("jobIndustry"), list) else "")
+            for j in d.get("jobs", [])]
+
+
+def scrape_linkedin(f, a):
+    """LinkedIn's public guest endpoint (no login). Rate-limited; ToS-restricted - use sparingly."""
+    jobs = []
+    for p in range(a.pages * 2):
+        url = ("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+               f"?keywords={quote_plus(a.query)}&location={quote_plus(a.location or 'India')}&start={p * 25}&f_TPR=r2592000")
+        r = f.session.get(url, timeout=30)
+        if r.status_code != 200:
+            print(f"  [linkedin] HTTP {r.status_code} (rate limited?) - stopping")
+            break
+        soup = BeautifulSoup(r.text, "html.parser")
+        cards = soup.select("li")
+        if not cards:
+            break
+        for li in cards:
+            a_ = li.select_one("a.base-card__full-link")
+            if not a_:
+                continue
+            t = li.select_one("time")
+            jobs.append(Job("linkedin", text_of(li, ["h3.base-search-card__title"]),
+                            text_of(li, ["h4.base-search-card__subtitle"]),
+                            text_of(li, ["span.job-search-card__location"]),
+                            a_.get("href", "").split("?")[0], t.get("datetime", "") if t else ""))
+        f.polite()
+    return jobs
+
+
+def scrape_adzena(f, a):
+    import os
+    app_id, key = os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY")
+    if not (app_id and key):
+        print("  [adzuna] set ADZUNA_APP_ID / ADZUNA_APP_KEY (free at developer.adzuna.com) to enable")
+        return []
+    jobs = []
+    for p in range(1, a.pages + 1):
+        d = getj(f, f"https://api.adzuna.com/v1/api/jobs/{a.adzuna_country}/search/{p}",
+                 params={"app_id": app_id, "app_key": key, "what": a.query, "where": a.location or "",
+                         "results_per_page": 50, "content-type": "application/json"})
+        for j in (d or {}).get("results", []):
+            jobs.append(Job("adzuna", clean(j.get("title")), (j.get("company") or {}).get("display_name", ""),
+                            (j.get("location") or {}).get("display_name", ""), j.get("redirect_url", ""),
+                            (j.get("created") or "")[:10],
+                            f"{j.get('salary_min') or ''}-{j.get('salary_max') or ''}" if j.get("salary_min") else "",
+                            description=clean(j.get("description")), job_type=clean(j.get("contract_time"))))
+    return jobs
+
+
+def scrape_jooble(f, a):
+    import os
+    key = os.getenv("JOOBLE_API_KEY")
+    if not key:
+        print("  [jooble] set JOOBLE_API_KEY (free at jooble.org/api/about) to enable")
+        return []
+    jobs = []
+    for p in range(1, a.pages + 1):
+        try:
+            d = f.session.post(f"https://jooble.org/api/{key}",
+                               json={"keywords": a.query, "location": a.location or "", "page": p}, timeout=30).json()
+        except Exception:
+            break
+        for j in d.get("jobs", []):
+            jobs.append(Job("jooble", clean(j.get("title")), clean(j.get("company")), clean(j.get("location")),
+                            j.get("link", ""), (j.get("updated") or "")[:10], clean(j.get("salary")),
+                            description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
+    return jobs
+
+
+def make_generic(name, build_url, hint, base, wait=None):
+    """Browser-based scraper: JSON-LD -> captured XHR JSON -> link heuristics."""
+    def run(f, a):
+        jobs = []
+        for p in range(a.pages):
+            url = build_url(a, p)
+            html, cap = f.rendered(url, wait_selector=wait, capture_json=True)
+            soup = BeautifulSoup(html, "html.parser")
+            found = parse_jsonld(soup, name)
+            for payload in cap:
+                found += harvest_json(payload, name, base)
+            found = found or heuristic_cards(soup, name, url, hint)
+            if not found:
+                break
+            jobs += found
+            f.polite()
+        return jobs
+    return run
+
+
+def _q(a):
+    return quote_plus(a.query)
+
+
+def _l(a):
+    return quote_plus(a.location or "")
+
+
+scrape_foundit = make_generic("foundit", lambda a, p: f"https://www.foundit.in/srp/results?query={_q(a)}&locations={_l(a)}&start={p * 15}&limit=15", r"/job/", "https://www.foundit.in")
+scrape_shine = make_generic("shine", lambda a, p: f"https://www.shine.com/job-search/{slugify(a.query)}-jobs{'-in-' + slugify(a.location) if a.location else ''}{'-%d' % (p + 1) if p else ''}", r"/jobs/", "https://www.shine.com")
+scrape_timesjobs = make_generic("timesjobs", lambda a, p: f"https://www.timesjobs.com/candidate/job-search.html?searchType=personalizedSearch&from=submit&txtKeywords={_q(a)}&txtLocation={_l(a)}&sequence={p + 1}", r"job-detail|jobdetail", "https://www.timesjobs.com")
+scrape_hirist = make_generic("hirist", lambda a, p: f"https://www.hirist.tech/search/{slugify(a.query)}.html?page={p + 1}", r"/j/", "https://www.hirist.tech")
+scrape_dice = make_generic("dice", lambda a, p: f"https://www.dice.com/jobs?q={_q(a)}&location={_l(a)}&page={p + 1}", r"/job-detail/", "https://www.dice.com")
+scrape_glassdoor = make_generic("glassdoor", lambda a, p: f"https://www.glassdoor.co.in/Job/jobs.htm?sc.keyword={_q(a)}&locKeyword={_l(a)}", r"/job-listing/|jl=", "https://www.glassdoor.co.in")
+scrape_wellfound = make_generic("wellfound", lambda a, p: f"https://wellfound.com/role/{slugify(a.query)}", r"/jobs/\d+", "https://wellfound.com")
+scrape_simplyhired = make_generic("simplyhired", lambda a, p: f"https://www.simplyhired.co.in/search?q={_q(a)}&l={_l(a)}&pn={p + 1}", r"/job/", "https://www.simplyhired.co.in")
+scrape_ycombinator = make_generic("workatastartup", lambda a, p: f"https://www.workatastartup.com/jobs?query={_q(a)}", r"/jobs/\d+", "https://www.workatastartup.com")
+scrape_instahyre = make_generic("instahyre", lambda a, p: f"https://www.instahyre.com/search-jobs/?q={_q(a)}&location={_l(a)}", r"/job-\d+|/job/", "https://www.instahyre.com")
+scrape_cutshort = make_generic("cutshort", lambda a, p: f"https://cutshort.io/jobs/{slugify(a.query)}-jobs", r"/job/", "https://cutshort.io")
+scrape_internshala = make_generic("internshala", lambda a, p: f"https://internshala.com/jobs/{slugify(a.query)}-jobs/page-{p + 1}", r"/job/detail/", "https://internshala.com")
+scrape_apna = make_generic("apna", lambda a, p: f"https://apna.co/jobs?search={_q(a)}&location={_l(a)}", r"/job/", "https://apna.co")
+
+# name -> (function, is_bulk). Bulk feeds return everything once and are filtered locally.
+SCRAPERS = {
+    # India
+    "naukri": (scrape_naukri, False), "foundit": (scrape_foundit, False), "shine": (scrape_shine, False),
+    "timesjobs": (scrape_timesjobs, False), "hirist": (scrape_hirist, False),
+    "instahyre": (scrape_instahyre, False), "cutshort": (scrape_cutshort, False),
+    "internshala": (scrape_internshala, False), "apna": (scrape_apna, False),
+    # Gulf
+    "naukrigulf": (scrape_naukrigulf, False),
+    # Global
+    "linkedin": (scrape_linkedin, False), "indeed": (scrape_indeed, False),
+    "glassdoor": (scrape_glassdoor, False), "simplyhired": (scrape_simplyhired, False),
+    "dice": (scrape_dice, False), "michaelpage": (scrape_michaelpage, False),
+    "hiringcafe": (scrape_hiringcafe, False), "wellfound": (scrape_wellfound, False),
+    "workatastartup": (scrape_ycombinator, False),
+    # APIs / feeds (reliable, no browser needed)
+    "ats": (scrape_ats, True), "greenhouse": (scrape_greenhouse, True),
+    "hnhiring": (scrape_hnhiring, True), "remoteok": (scrape_remoteok, True),
+    "weworkremotely": (scrape_weworkremotely, True), "arbeitnow": (scrape_arbeitnow, True),
+    "himalayas": (scrape_himalayas, True), "themuse": (scrape_themuse, True),
+    "remotive": (scrape_remotive, False), "jobicy": (scrape_jobicy, False),
+    "adzuna": (scrape_adzena, False), "jooble": (scrape_jooble, False),
+}
+# the fast, reliable group - good default when you want results without bot-check headaches
+API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
+             "themuse", "remotive", "jobicy", "adzuna", "jooble", "linkedin"]
+
+
+# -------------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser(description="Scrape IT job postings from 30+ sources")
+    ap.add_argument("-q", "--query", default="", help='comma-separated, e.g. "flutter developer,android developer"')
+    ap.add_argument("--all-it", action="store_true", help="broad IT sweep (developer, devops, data, QA, cloud...)")
+    ap.add_argument("-l", "--location", default="", help="e.g. India, Bangalore, Dubai, Remote")
+    ap.add_argument("--strict-location", action="store_true", help="also filter bulk feeds/ATS boards by location")
+    ap.add_argument("--sites", default="all", help="comma list, 'all', or 'api' (fast group). Available: " + ",".join(SCRAPERS))
+    ap.add_argument("--pages", type=int, default=3, help="result pages per site/query")
+    ap.add_argument("--boards", default="", help="extra company slugs for Greenhouse/Lever/Ashby/Workable/SmartRecruiters")
+    ap.add_argument("--boards-file", default="", help="text file with one company slug per line")
+    ap.add_argument("--greenhouse-boards", default="", help="slugs for the greenhouse-only scraper")
+    ap.add_argument("--adzuna-country", default="in", help="in, us, gb, ae, ...")
+    ap.add_argument("--indeed-domain", default="in.indeed.com")
+    ap.add_argument("--michaelpage-tld", default="co.in")
+    ap.add_argument("--delay", type=float, default=3.0, help="avg seconds between browser requests")
+    ap.add_argument("--headed", action="store_true", help="show the browser (helps with bot checks)")
+    ap.add_argument("--out", default=f"jobs_{datetime.now():%Y%m%d_%H%M%S}", help="output file prefix")
+    a = ap.parse_args()
+
+    if a.all_it:
+        a.queries, a.match_terms = IT_CORE, IT_TERMS
+    elif a.query.strip():
+        a.queries = [q.strip() for q in a.query.split(",") if q.strip()]
+        a.match_terms = a.queries
+    else:
+        ap.error("give -q \"your keywords\" or --all-it")
+    if not a.greenhouse_boards:
+        a.greenhouse_boards = a.boards or ",".join(DEFAULT_BOARDS)
+
+    if a.sites == "all":
+        sites = list(SCRAPERS)
+    elif a.sites == "api":
+        sites = API_SITES
+    else:
+        sites = [s.strip() for s in a.sites.split(",") if s.strip()]
+
+    f = Fetcher(headless=not a.headed, delay=(a.delay * 0.6, a.delay * 1.4))
+    all_jobs = []
+    try:
+        for site in sites:
+            if site not in SCRAPERS:
+                print(f"Unknown site: {site}")
+                continue
+            fn, bulk = SCRAPERS[site]
+            print(f"Scraping {site} ...")
+            for q in ([None] if bulk else a.queries):
+                a.query = q or ", ".join(a.queries)
+                try:
+                    got = fn(f, a)
+                except Exception as e:
+                    print(f"  [{site}] failed: {str(e)[:120]}")
+                    got = []
+                print(f"  -> {len(got)} jobs" + (f"  (q={q})" if q else ""))
+                all_jobs += got
+    finally:
+        f.close()
+
+    seen, unique = set(), []
+    for j in all_jobs:
+        # strip tracking params only - some sources (HN, Indeed) put the job id in the query string
+        key = re.sub(r"[?&](utm_[a-z]+|ref|source|src|trk|refId|trackingId)=[^&#]*", "", j.url).split("#")[0].rstrip("?&") \
+            or (j.title, j.company)
+        if key not in seen and j.title and j.url:
+            seen.add(key)
+            j.posted = norm_date(j.posted)
+            unique.append(j)
+
+    import os
+    if os.path.dirname(a.out):
+        os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    cols = [x.name for x in fields(Job)]
+    with open(a.out + ".csv", "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols)
+        w.writeheader()
+        w.writerows(asdict(j) for j in unique)
+    with open(a.out + ".json", "w", encoding="utf-8") as fh:
+        json.dump([asdict(j) for j in unique], fh, indent=2, ensure_ascii=False)
+
+    by_src = {}
+    for j in unique:
+        by_src[j.source] = by_src.get(j.source, 0) + 1
+    print("\nJobs per source:", dict(sorted(by_src.items(), key=lambda x: -x[1])))
+    print(f"Saved {len(unique)} unique jobs -> {a.out}.csv / {a.out}.json")
+    if not unique:
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

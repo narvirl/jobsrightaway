@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\JobListing;
+use App\Models\Skill;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use JsonException;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Loads the JSON written by jobscraper.py into job_listings, skills and the pivot.
+ */
+class JobImporter
+{
+    /** @var array<string, int> */
+    private array $skillIds = [];
+
+    public function __construct(private JobClassifier $classifier) {}
+
+    /**
+     * @return array{created: int, updated: int, skipped: int, expired: int}
+     *
+     * @throws JsonException
+     */
+    public function importFile(string $path): array
+    {
+        if (! is_file($path)) {
+            throw new RuntimeException("Scrape file not found: {$path}");
+        }
+
+        $rows = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+
+        return $this->import(is_array($rows) ? $rows : []);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{created: int, updated: int, skipped: int, expired: int}
+     */
+    public function import(array $rows): array
+    {
+        $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'expired' => 0];
+        $this->skillIds = Skill::pluck('id', 'slug')->all();
+
+        foreach ($rows as $row) {
+            try {
+                $result = $this->importRow($row);
+            } catch (Throwable $e) {
+                report($e);
+                $result = 'skipped';
+            }
+            $stats[$result]++;
+        }
+
+        $stats['expired'] = $this->expireStale();
+
+        return $stats;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return 'created'|'updated'|'skipped'
+     */
+    private function importRow(array $row): string
+    {
+        $title = $this->text($row['title'] ?? '', 250);
+        $url = trim((string) ($row['url'] ?? ''));
+
+        if ($title === '' || ! Str::startsWith($url, ['http://', 'https://']) || mb_strlen($title) < 3) {
+            return 'skipped';
+        }
+
+        $source = $this->text($row['source'] ?? 'unknown', 50);
+        $company = $this->companyName((string) ($row['company'] ?? ''), $source);
+        $location = $this->text($row['location'] ?? '', 250);
+        $description = $this->text($row['description'] ?? '', 20000);
+        $tags = $this->text($row['tags'] ?? '', 1000);
+        $experience = $this->text($row['experience'] ?? '', 250);
+        $externalId = sha1(Str::lower(preg_replace('/[?&](utm_[a-z]+|ref|trk)=[^&#]*/i', '', $url)));
+
+        $attributes = [
+            'source' => $source,
+            'title' => $title,
+            'company' => $company,
+            'location' => $location ?: null,
+            'work_mode' => $this->classifier->workMode($title, $location, $description),
+            'job_type' => $this->classifier->jobType($title, $this->text($row['job_type'] ?? '', 200), $description),
+            'experience_level' => $this->classifier->experienceLevel($title, $experience),
+            'category' => $this->classifier->category($title, $tags),
+            'salary' => $this->salary((string) ($row['salary'] ?? '')),
+            'experience' => $experience ?: null,
+            'description' => $description ?: null,
+            'apply_url' => $url,
+            'last_seen_at' => now(),
+            'is_active' => true,
+        ];
+
+        return DB::transaction(function () use ($externalId, $attributes, $row, $title, $company, $tags, $description) {
+            $job = JobListing::firstWhere('external_id', $externalId);
+            $isNew = $job === null;
+
+            $job ??= new JobListing([
+                'external_id' => $externalId,
+                'slug' => Str::limit(Str::slug($title.' at '.$company), 90, '').'-'.substr($externalId, 0, 6),
+                'posted_at' => $this->date((string) ($row['posted'] ?? '')) ?? now()->toDateString(),
+            ]);
+            $job->fill($attributes)->save();
+
+            $job->skills()->sync($this->skillIdsFor($this->classifier->skills($title, $tags, $description)));
+
+            return $isNew ? 'created' : 'updated';
+        });
+    }
+
+    /**
+     * Deactivate listings the scraper hasn't seen for a while, or that are simply too old.
+     */
+    public function expireStale(): int
+    {
+        return JobListing::query()
+            ->where('is_active', true)
+            ->where(function ($query) {
+                $query->where('last_seen_at', '<', now()->subDays((int) config('jobscraper.expire_after_days')))
+                    ->orWhere('posted_at', '<', now()->subDays((int) config('jobscraper.max_age_days'))->toDateString());
+            })
+            ->update(['is_active' => false]);
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @return list<int>
+     */
+    private function skillIdsFor(array $names): array
+    {
+        return array_map(function (string $name) {
+            $slug = Str::slug(str_replace(['++', '#', '.'], ['pp', 'sharp', 'dot'], $name));
+
+            return $this->skillIds[$slug] ??= Skill::firstOrCreate(['slug' => $slug], ['name' => $name])->id;
+        }, $names);
+    }
+
+    private function companyName(string $company, string $source): string
+    {
+        $company = $this->text($company, 200);
+
+        if ($company === '') {
+            return 'Confidential';
+        }
+
+        // ATS sources report the board slug ("hashicorp"), so make it presentable.
+        if (Str::startsWith($source, 'ats:') && $company === Str::lower($company) && ! str_contains($company, ' ')) {
+            return Str::headline($company);
+        }
+
+        return $company;
+    }
+
+    private function salary(string $salary): ?string
+    {
+        $salary = $this->text($salary, 120);
+
+        return preg_match('/\d/', $salary) && trim($salary, '- ') !== '' ? trim($salary, '- ') : null;
+    }
+
+    private function date(string $value): ?string
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            $date = Carbon::parse($value);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $date->isFuture() || $date->lt(now()->subYear()) ? null : $date->toDateString();
+    }
+
+    private function text(mixed $value, int $limit): string
+    {
+        $value = html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5);
+
+        return Str::limit(trim(preg_replace('/\s+/u', ' ', $value)), $limit, '');
+    }
+}
