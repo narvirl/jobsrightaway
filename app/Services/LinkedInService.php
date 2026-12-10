@@ -18,7 +18,7 @@ class LinkedInService
             'response_type' => 'code',
             'client_id' => config('linkedin.client_id'),
             'redirect_uri' => url(config('linkedin.redirect_uri')),
-            'scope' => 'w_organization_social r_organization_social',
+            'scope' => 'w_member_social openid profile',
             'state' => 'jobsrightaway',
         ]);
     }
