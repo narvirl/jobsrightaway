@@ -8,9 +8,10 @@
     $heading = collect([
         $filters['q'] ?? null,
         isset($filters['category']) ? JobCategory::from($filters['category'])->label() : null,
+        ! empty($filters['india']) ? 'India' : null,
         $filters['company'] ?? null,
     ])->filter()->implode(' · ') ?: 'All jobs';
-    $activeCount = collect(['location', 'type', 'mode', 'level', 'category', 'skills', 'posted', 'salary', 'company'])
+    $activeCount = collect(['location', 'type', 'mode', 'level', 'category', 'skills', 'posted', 'salary', 'india', 'company'])
         ->sum(fn ($key) => count(array_filter((array) ($filters[$key] ?? []))));
 @endphp
 
@@ -126,6 +127,10 @@
                         </fieldset>
 
                         <label class="filter-option !px-0">
+                            <span class="flex items-center gap-2.5"><input type="checkbox" name="india" value="1" @checked(! empty($filters['india']))> Jobs in India only</span>
+                        </label>
+
+                        <label class="filter-option !px-0">
                             <span class="flex items-center gap-2.5"><input type="checkbox" name="salary" value="1" @checked(! empty($filters['salary']))> Salary disclosed only</span>
                         </label>
 
@@ -150,6 +155,7 @@
                         <label class="flex items-center gap-2 text-sm text-ink-500">
                             <span class="hidden sm:inline">Sort</span>
                             <select name="sort" class="rounded-full border border-ink-100 bg-ink-50 px-3 py-2 text-sm font-medium text-ink-800 outline-none focus:border-brand-500">
+                                <option value="recommended" @selected($sort === 'recommended')>Recommended</option>
                                 <option value="newest" @selected($sort === 'newest')>Newest</option>
                                 <option value="relevant" @selected($sort === 'relevant')>Most relevant</option>
                                 <option value="popular" @selected($sort === 'popular')>Most viewed</option>

@@ -53,6 +53,16 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Jobs this user posted as an employer.
+     *
+     * @return HasMany<JobListing, $this>
+     */
+    public function jobPosts(): HasMany
+    {
+        return $this->hasMany(JobListing::class);
+    }
+
+    /**
      * @return BelongsToMany<JobListing, $this>
      */
     public function savedJobs(): BelongsToMany

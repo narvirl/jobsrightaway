@@ -32,15 +32,17 @@ class JobController extends Controller
             'skills.*' => ['string', 'max:40'],
             'posted' => ['nullable', 'integer', Rule::in([1, 3, 7, 14, 30])],
             'salary' => ['nullable', 'boolean'],
+            'india' => ['nullable', 'boolean'],
             'company' => ['nullable', 'string', 'max:200'],
-            'sort' => ['nullable', Rule::in(['newest', 'relevant', 'popular'])],
+            'sort' => ['nullable', Rule::in(['recommended', 'newest', 'relevant', 'popular'])],
         ]);
 
-        $sort = $filters['sort'] ?? (empty($filters['q']) ? 'newest' : 'relevant');
+        $sort = $filters['sort'] ?? (empty($filters['q']) ? 'recommended' : 'relevant');
         $query = JobListing::active()->filter($filters)->with('skills');
 
         match ($sort) {
             'popular' => $query->orderByDesc('views')->latest('posted_at'),
+            'recommended' => $query->recommended(),
             'relevant' => $query
                 ->orderByRaw('case when title like ? then 0 else 1 end', ['%'.($filters['q'] ?? '').'%'])
                 ->latest('posted_at'),
@@ -103,7 +105,7 @@ class JobController extends Controller
     {
         $active = collect($filters)->except(['sort'])->filter(fn ($value) => $value !== null && $value !== '' && $value !== []);
         $isLanding = $active->count() <= 1
-            && collect($active)->every(fn ($value, $key) => in_array($key, ['category', 'skills', 'type', 'mode'], true) && count((array) $value) === 1);
+            && collect($active)->every(fn ($value, $key) => in_array($key, ['category', 'skills', 'type', 'mode', 'india'], true) && count((array) $value) === 1);
 
         if (! $isLanding) {
             return ['canonical' => route('jobs.index'), 'robots' => 'noindex, follow'];

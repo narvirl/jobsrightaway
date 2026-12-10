@@ -373,7 +373,10 @@ IT_TERMS = ["software", "developer", "engineer", "devops", "sre", "data scientis
             "data engineer", "machine learning", "qa", "sdet", "android", "ios", "flutter",
             "react", "node", "java", "python", ".net", "golang", "cloud", "full stack",
             "frontend", "front-end", "backend", "back-end", "cyber", "security engineer",
-            "programmer", "architect", "ui/ux", "database", "dba", "sysadmin", "it support"]
+            "programmer", "architect", "ui/ux", "database", "dba", "sysadmin", "it support",
+            "ai ", "ai/", "artificial intelligence", "llm", "genai", "generative ai", "mlops",
+            "mobile", "react native", "kotlin", "swift", "manager", "head of", "director",
+            "tech lead", "team lead", "product owner", "scrum master"]
 
 
 def want(a, *texts):
@@ -676,7 +679,7 @@ def scrape_jooble(f, a):
     for p in range(1, a.pages + 1):
         try:
             d = f.session.post(f"https://jooble.org/api/{key}",
-                               json={"keywords": a.query, "location": a.location or "", "page": p}, timeout=30).json()
+                               json={"keywords": a.query, "location": a.location or "India", "page": p}, timeout=30).json()
         except Exception:
             break
         for j in d.get("jobs", []):
@@ -776,11 +779,14 @@ def main():
     ap.add_argument("--out", default=f"jobs_{datetime.now():%Y%m%d_%H%M%S}", help="output file prefix")
     a = ap.parse_args()
 
+    priority = [q.strip() for q in a.query.split(",") if q.strip()]
     if a.all_it:
-        a.queries, a.match_terms = IT_CORE, IT_TERMS
-    elif a.query.strip():
-        a.queries = [q.strip() for q in a.query.split(",") if q.strip()]
-        a.match_terms = a.queries
+        # -q with --all-it: search the given (priority) queries first, then the broad IT sweep.
+        a.queries = list(dict.fromkeys(priority + IT_CORE))
+        a.match_terms = list(dict.fromkeys([q.lower() for q in priority] + IT_TERMS))
+    elif priority:
+        a.queries = priority
+        a.match_terms = priority
     else:
         ap.error("give -q \"your keywords\" or --all-it")
     if not a.greenhouse_boards:

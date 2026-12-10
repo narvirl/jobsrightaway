@@ -5,8 +5,10 @@ namespace Database\Factories;
 use App\Enums\ExperienceLevel;
 use App\Enums\JobCategory;
 use App\Enums\JobType;
+use App\Enums\ReviewStatus;
 use App\Enums\WorkMode;
 use App\Models\JobListing;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -49,5 +51,18 @@ class JobListingFactory extends Factory
     public function inactive(): static
     {
         return $this->state(fn () => ['is_active' => false]);
+    }
+
+    /**
+     * A job an employer posted on the site, waiting for review.
+     */
+    public function directPost(?User $user = null): static
+    {
+        return $this->state(fn () => [
+            'source' => JobListing::DIRECT_SOURCE,
+            'user_id' => $user?->id ?? User::factory(),
+            'review_status' => ReviewStatus::Pending,
+            'is_active' => false,
+        ]);
     }
 }

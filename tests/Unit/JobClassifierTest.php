@@ -51,4 +51,33 @@ class JobClassifierTest extends TestCase
         $this->assertContains('JavaScript', $skills);
         $this->assertNotContains('Rust', $skills);
     }
+
+    public function test_priority_roles_get_their_own_categories(): void
+    {
+        $this->assertSame(JobCategory::Mobile, $this->classifier->category('Senior Flutter Developer'));
+        $this->assertSame(JobCategory::Mobile, $this->classifier->category('Flutter Tech Lead'));
+        $this->assertSame(JobCategory::Ai, $this->classifier->category('Applied AI Engineer'));
+        $this->assertSame(JobCategory::Ai, $this->classifier->category('Machine Learning Engineer'));
+        $this->assertSame(JobCategory::Management, $this->classifier->category('Engineering Manager, Payments'));
+        $this->assertSame(JobCategory::Management, $this->classifier->category('Project Manager'));
+        $this->assertSame(JobCategory::Sales, $this->classifier->category('Account Manager'));
+        $this->assertSame(JobCategory::Data, $this->classifier->category('Data Analyst'));
+        $this->assertSame(JobCategory::Engineering, $this->classifier->category('Backend Engineer', 'ai, management'));
+    }
+
+    public function test_india_detection_and_rank_score(): void
+    {
+        $this->assertTrue($this->classifier->isIndia('Bengaluru, Karnataka'));
+        $this->assertTrue($this->classifier->isIndia('Remote - India'));
+        $this->assertFalse($this->classifier->isIndia('Indiana, USA'));
+        $this->assertFalse($this->classifier->isIndia('Berlin'));
+
+        $remotePriority = $this->classifier->rankScore(WorkMode::Remote, false, JobCategory::Mobile, ExperienceLevel::Senior);
+        $indiaOther = $this->classifier->rankScore(WorkMode::Onsite, true, JobCategory::Engineering, ExperienceLevel::Mid);
+        $onsitePriority = $this->classifier->rankScore(WorkMode::Onsite, false, JobCategory::Ai, ExperienceLevel::Lead);
+
+        $this->assertSame(7, $remotePriority);
+        $this->assertGreaterThan($onsitePriority, $indiaOther);
+        $this->assertSame(0, $this->classifier->rankScore(WorkMode::Onsite, false, JobCategory::Engineering, ExperienceLevel::Mid));
+    }
 }

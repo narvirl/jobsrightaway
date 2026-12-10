@@ -96,12 +96,25 @@ class JobFacets
         ]);
     }
 
+    /**
+     * Counts for the home page "Top picks" tiles that are not plain category counts.
+     *
+     * @return array{flutter: int, india: int}
+     */
+    public function focusCounts(): array
+    {
+        return Cache::remember('facets.focus', self::TTL_SECONDS, fn () => [
+            'flutter' => JobListing::active()->whereHas('skills', fn ($skill) => $skill->where('slug', 'flutter'))->count(),
+            'india' => JobListing::active()->where('is_india', true)->count(),
+        ]);
+    }
+
     public function flush(): void
     {
         foreach (['work_mode', 'job_type', 'experience_level', 'category'] as $column) {
             Cache::forget("facets.{$column}");
         }
-        foreach (['facets.skills.24', 'facets.skills.30', 'facets.locations.12', 'facets.companies.12', 'facets.stats'] as $key) {
+        foreach (['facets.skills.24', 'facets.skills.30', 'facets.locations.12', 'facets.companies.12', 'facets.stats', 'facets.focus'] as $key) {
             Cache::forget($key);
         }
     }

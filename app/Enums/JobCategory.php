@@ -4,10 +4,12 @@ namespace App\Enums;
 
 enum JobCategory: string
 {
+    case Ai = 'ai';
+    case Mobile = 'mobile';
+    case Management = 'management';
     case Engineering = 'engineering';
     case Data = 'data';
     case DevOps = 'devops';
-    case Mobile = 'mobile';
     case Design = 'design';
     case Product = 'product';
     case Qa = 'qa';
@@ -20,8 +22,10 @@ enum JobCategory: string
     public function label(): string
     {
         return match ($this) {
+            self::Ai => 'AI & Machine Learning',
+            self::Management => 'Management & Leadership',
             self::Engineering => 'Software Engineering',
-            self::Data => 'Data & AI',
+            self::Data => 'Data & Analytics',
             self::DevOps => 'DevOps & Cloud',
             self::Mobile => 'Mobile',
             self::Design => 'Design',
@@ -38,8 +42,10 @@ enum JobCategory: string
     public function icon(): string
     {
         return match ($this) {
+            self::Ai => '🤖',
+            self::Management => '🧑‍💼',
             self::Engineering => '⌨️',
-            self::Data => '🧠',
+            self::Data => '📊',
             self::DevOps => '☁️',
             self::Mobile => '📱',
             self::Design => '🎨',
@@ -64,15 +70,32 @@ enum JobCategory: string
             self::Security => ['security', 'cyber', 'pentest', 'soc analyst', 'infosec'],
             self::Qa => ['qa', 'quality assurance', 'sdet', 'test engineer', 'tester', 'automation test'],
             self::DevOps => ['devops', 'sre', 'site reliability', 'cloud', 'platform engineer', 'infrastructure', 'sysadmin', 'kubernetes'],
-            self::Data => ['data', 'machine learning', 'ml', 'ai', 'research scientist', 'analytics', 'analyst', 'scientist', 'llm', 'bi developer'],
+            self::Ai => ['ai', 'a.i.', 'artificial intelligence', 'machine learning', 'ml', 'mlops', 'llm', 'llms', 'genai', 'gen ai', 'generative ai', 'deep learning', 'nlp', 'computer vision', 'research scientist', 'prompt engineer'],
+            self::Data => ['data', 'analytics', 'analyst', 'scientist', 'bi developer'],
             self::Mobile => ['android', 'ios', 'flutter', 'react native', 'mobile', 'kotlin', 'swift'],
             self::Design => ['designer', 'ui/ux', 'ux', 'product design'],
-            self::Product => ['product manager', 'product owner', 'program manager', 'project manager', 'scrum'],
+            self::Management => ['manager', 'head of', 'director', 'vp', 'vice president', 'chief', 'cto', 'cio', 'team lead', 'tech lead', 'technical lead', 'engineering lead', 'delivery lead'],
+            self::Product => ['product owner', 'scrum', 'business analyst'],
             self::Marketing => ['marketing', 'seo', 'content', 'growth', 'brand', 'social media'],
             self::Sales => ['sales', 'account executive', 'business development', 'account manager', 'sdr', 'bdr'],
             self::Support => ['customer support', 'technical support', 'support engineer', 'support specialist', 'customer success', 'help desk', 'helpdesk', 'service desk'],
             self::Engineering => ['engineer', 'developer', 'programmer', 'architect', 'frontend', 'backend', 'full stack', 'fullstack', 'software'],
             self::Other => [],
         };
+    }
+
+    /**
+     * Roles the site promotes first: experienced people moving into Flutter, mobile, AI and management jobs.
+     *
+     * @return list<self>
+     */
+    public static function priorities(): array
+    {
+        return [self::Mobile, self::Ai, self::Management];
+    }
+
+    public function isPriority(): bool
+    {
+        return in_array($this, self::priorities(), true);
     }
 }

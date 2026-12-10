@@ -5,6 +5,7 @@ use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ApplyController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\EmployerJobController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\PageController;
@@ -22,6 +23,7 @@ Route::get('/jobs/{job}/before-you-apply', [JobController::class, 'insights'])->
 Route::get('/jobs/{job}/apply', [ApplyController::class, 'review'])->name('jobs.apply');
 Route::get('/jobs/{job}/go', [ApplyController::class, 'go'])->middleware('throttle:60,1')->name('jobs.go');
 Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+Route::get('/post-a-job', [EmployerJobController::class, 'create'])->name('employer.create');
 
 Route::get('/profile/step/{step}', [ProfileController::class, 'show'])->whereIn('step', ['1', '2', '3'])->name('profile.step');
 Route::post('/profile/step/{step}', [ProfileController::class, 'store'])->whereIn('step', ['1', '2', '3'])
@@ -42,6 +44,15 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::post('/jobs/{job}/save', [SavedJobController::class, 'toggle'])->middleware('throttle:60,1')->name('jobs.save');
+
+    Route::post('/post-a-job', [EmployerJobController::class, 'store'])->middleware('throttle:10,60')->name('employer.store');
+
+    Route::prefix('account/jobs')->name('account.jobs.')->controller(EmployerJobController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{job}/edit', 'edit')->name('edit');
+        Route::put('/{job}', 'update')->middleware('throttle:20,60')->name('update');
+        Route::post('/{job}/close', 'close')->name('close');
+    });
 
     Route::prefix('account')->name('account.')->controller(AccountController::class)->group(function () {
         Route::get('/', 'dashboard')->name('dashboard');

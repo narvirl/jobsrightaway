@@ -158,3 +158,12 @@ document.querySelectorAll('[data-toast]').forEach((toast) => {
         setTimeout(() => toast.remove(), 450);
     }, 4500);
 });
+
+// Job post form: show the link or the email field for the chosen apply method.
+document.querySelectorAll('[data-apply-method]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+        document.querySelectorAll('[data-apply-field]').forEach((field) => {
+            field.classList.toggle('hidden', field.dataset.applyField !== radio.value);
+        });
+    });
+});

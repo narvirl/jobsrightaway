@@ -25,7 +25,7 @@
             'directApply' => false,
             'identifier' => ['@type' => 'PropertyValue', 'name' => $job->company, 'value' => $job->external_id],
             'employmentType' => strtoupper(str_replace('-', '_', $job->job_type->value)),
-            'hiringOrganization' => ['@type' => 'Organization', 'name' => $job->company],
+            'hiringOrganization' => array_filter(['@type' => 'Organization', 'name' => $job->company, 'sameAs' => $job->company_website]),
             'jobLocationType' => $job->work_mode === \App\Enums\WorkMode::Remote ? 'TELECOMMUTE' : null,
             'applicantLocationRequirements' => $job->work_mode === \App\Enums\WorkMode::Remote && $job->location && ! preg_match('/anywhere|worldwide|global|remote/i', $job->location) ? ['@type' => 'Country', 'name' => $job->location] : null,
             'jobLocation' => $job->location ? ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $job->location]] : null,
@@ -53,9 +53,16 @@
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
                     <x-company-logo :job="$job" size="lg" />
                     <div class="flex-1">
-                        <p class="font-semibold text-brand-600">{{ $job->company }}</p>
+                        <p class="font-semibold text-brand-600">
+                            @if ($job->company_website)
+                                <a href="{{ $job->company_website }}" target="_blank" rel="noopener nofollow" class="hover:underline">{{ $job->company }} ↗</a>
+                            @else
+                                {{ $job->company }}
+                            @endif
+                        </p>
                         <h1 class="mt-1 text-3xl leading-tight font-extrabold sm:text-4xl">{{ $job->title }}</h1>
                         <div class="mt-4 flex flex-wrap gap-2">
+                            @if ($job->isDirectPost())<span class="chip-lime">✓ Posted by the employer</span>@endif
                             @if ($job->location)<span class="chip">📍 {{ $job->location }}</span>@endif
                             <span class="chip-brand">{{ $job->work_mode->label() }}</span>
                             <span class="chip">{{ $job->job_type->label() }}</span>

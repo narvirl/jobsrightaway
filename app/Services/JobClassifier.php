@@ -43,15 +43,45 @@ class JobClassifier
     ];
 
     /**
-     * Specific categories first so "Data Engineer" lands in Data, not generic Engineering.
+     * Specific categories first so "Data Engineer" lands in Data, not generic Engineering, and
+     * "Flutter Tech Lead" lands in Mobile. Sales, marketing and support titles are matched before
+     * Management so "Account Manager" stays in Sales.
      *
      * @var list<JobCategory>
      */
     private const CATEGORY_PRIORITY = [
-        JobCategory::Security, JobCategory::Qa, JobCategory::DevOps, JobCategory::Data, JobCategory::Mobile,
-        JobCategory::Design, JobCategory::Product, JobCategory::Marketing, JobCategory::Sales, JobCategory::Support,
-        JobCategory::Engineering,
+        JobCategory::Ai, JobCategory::Mobile, JobCategory::Security, JobCategory::Qa, JobCategory::DevOps,
+        JobCategory::Data, JobCategory::Design, JobCategory::Marketing, JobCategory::Sales, JobCategory::Support,
+        JobCategory::Management, JobCategory::Product, JobCategory::Engineering,
     ];
+
+    /**
+     * Location words that mark a job as based in India.
+     *
+     * @var list<string>
+     */
+    private const INDIA_PLACES = [
+        'india', 'bengaluru', 'bangalore', 'mumbai', 'pune', 'hyderabad', 'chennai', 'delhi', 'new delhi', 'ncr',
+        'gurgaon', 'gurugram', 'noida', 'kolkata', 'ahmedabad', 'kochi', 'cochin', 'jaipur', 'chandigarh', 'indore',
+        'coimbatore', 'thiruvananthapuram', 'trivandrum', 'mohali', 'nagpur', 'vadodara', 'surat', 'bhubaneswar',
+        'lucknow', 'mysuru', 'mysore', 'visakhapatnam', 'goa',
+    ];
+
+    public function isIndia(string $location): bool
+    {
+        return (bool) preg_match('/(?<![a-z])('.implode('|', array_map(fn (string $place) => preg_quote($place, '/'), self::INDIA_PLACES)).')(?![a-z])/', Str::lower($location));
+    }
+
+    /**
+     * Ordering weight for the "Recommended" sort: remote or India-based first, then the
+     * priority roles (mobile/Flutter, AI, management), then senior and lead positions.
+     */
+    public function rankScore(WorkMode $workMode, bool $isIndia, JobCategory $category, ExperienceLevel $level): int
+    {
+        return ($workMode === WorkMode::Remote || $isIndia ? 4 : 0)
+            + ($category->isPriority() ? 2 : 0)
+            + (in_array($level, [ExperienceLevel::Senior, ExperienceLevel::Lead], true) ? 1 : 0);
+    }
 
     public function workMode(string $title, string $location, string $description): WorkMode
     {
@@ -130,9 +160,13 @@ class JobClassifier
 
     public function category(string $title, string $tags = ''): JobCategory
     {
-        $haystack = Str::lower($title.' '.$tags);
+        $titleOnly = Str::lower($title);
+        $withTags = Str::lower($title.' '.$tags);
 
         foreach (self::CATEGORY_PRIORITY as $category) {
+            // Feeds tag many unrelated jobs "ai" or "management", so these two trust the title alone.
+            $haystack = in_array($category, [JobCategory::Ai, JobCategory::Management], true) ? $titleOnly : $withTags;
+
             foreach ($category->keywords() as $keyword) {
                 if (preg_match('/(?<![a-z])'.preg_quote($keyword, '/').'(?![a-z])/', $haystack)) {
                     return $category;

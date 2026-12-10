@@ -104,6 +104,22 @@
         <x-ad-slot placement="leaderboard" />
     </div>
 
+    {{-- Top picks for experienced professionals --}}
+    <section class="container-page mt-16">
+        <p class="eyebrow">Top picks for experienced professionals</p>
+        <h2 class="mt-2 text-3xl font-extrabold sm:text-4xl">Back to work, a level up</h2>
+        <p class="mt-2 max-w-2xl text-ink-500">Recently laid off? Start with the roles companies are hiring experienced people for right now.</p>
+        <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            @foreach ($topPicks as $pick)
+                <a href="{{ $pick['url'] }}" class="card group flex flex-col gap-2 p-5 transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-lift">
+                    <span class="text-3xl transition group-hover:scale-110">{{ $pick['icon'] }}</span>
+                    <span class="font-display text-lg font-bold text-ink-900">{{ $pick['label'] }}</span>
+                    <span class="text-sm text-ink-400">{{ number_format($pick['total']) }} open roles</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     {{-- Categories --}}
     <section id="categories" class="container-page mt-16 scroll-mt-24">
         <div class="flex flex-wrap items-end justify-between gap-4">
@@ -127,6 +143,21 @@
                     <span class="absolute top-5 right-5 grid size-9 place-items-center rounded-full bg-current/10 opacity-0 transition group-hover:opacity-100">→</span>
                 </a>
             @endforeach
+        </div>
+    </section>
+
+    {{-- Employers --}}
+    <section class="container-page mt-16">
+        <div class="relative overflow-hidden rounded-[2rem] bg-brand-600 px-6 py-10 text-white sm:px-12">
+            <div class="bg-grid absolute inset-0 opacity-30"></div>
+            <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <p class="text-sm font-bold tracking-widest text-lime-accent uppercase">Hiring?</p>
+                    <h2 class="mt-2 max-w-xl text-3xl font-extrabold sm:text-4xl">Post your job free and meet experienced people ready to start.</h2>
+                    <p class="mt-2 max-w-xl text-white/75">No fees for employers. No fees for candidates. Always.</p>
+                </div>
+                <a href="{{ route('employer.create') }}" class="btn-lime shrink-0">Post a job, it’s free →</a>
+            </div>
         </div>
     </section>
 

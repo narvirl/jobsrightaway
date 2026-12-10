@@ -82,15 +82,22 @@ class JobImporter
         $experience = $this->text($row['experience'] ?? '', 250);
         $externalId = sha1(Str::lower(preg_replace('/[?&](utm_[a-z]+|ref|trk)=[^&#]*/i', '', $url)));
 
+        $workMode = $this->classifier->workMode($title, $location, $description);
+        $level = $this->classifier->experienceLevel($title, $experience);
+        $category = $this->classifier->category($title, $tags);
+        $isIndia = $this->classifier->isIndia($location);
+
         $attributes = [
             'source' => $source,
             'title' => $title,
             'company' => $company,
             'location' => $location ?: null,
-            'work_mode' => $this->classifier->workMode($title, $location, $description),
+            'is_india' => $isIndia,
+            'work_mode' => $workMode,
             'job_type' => $this->classifier->jobType($title, $this->text($row['job_type'] ?? '', 200), $description),
-            'experience_level' => $this->classifier->experienceLevel($title, $experience),
-            'category' => $this->classifier->category($title, $tags),
+            'experience_level' => $level,
+            'category' => $category,
+            'rank_score' => $this->classifier->rankScore($workMode, $isIndia, $category, $level),
             'salary' => $this->salary((string) ($row['salary'] ?? '')),
             'experience' => $experience ?: null,
             'description' => $description ?: null,
@@ -99,7 +106,7 @@ class JobImporter
             'is_active' => true,
         ];
 
-        return DB::transaction(function () use ($externalId, $attributes, $row, $title, $company, $tags, $description) {
+        return DB::transaction(function () use ($externalId, $attributes, $row, $title, $company, $tags) {
             $job = JobListing::firstWhere('external_id', $externalId);
             $isNew = $job === null;
 
@@ -110,7 +117,7 @@ class JobImporter
             ]);
             $job->fill($attributes)->save();
 
-            $job->skills()->sync($this->skillIdsFor($this->classifier->skills($title, $tags, $description)));
+            $this->syncSkills($job, $tags);
 
             return $isNew ? 'created' : 'updated';
         });
@@ -124,10 +131,20 @@ class JobImporter
         return JobListing::query()
             ->where('is_active', true)
             ->where(function ($query) {
-                $query->where('last_seen_at', '<', now()->subDays((int) config('jobscraper.expire_after_days')))
+                // Employer posts are never "seen" by the scraper, so only their age expires them.
+                $query->where(fn ($scraped) => $scraped->where('source', '!=', JobListing::DIRECT_SOURCE)
+                    ->where('last_seen_at', '<', now()->subDays((int) config('jobscraper.expire_after_days'))))
                     ->orWhere('posted_at', '<', now()->subDays((int) config('jobscraper.max_age_days'))->toDateString());
             })
             ->update(['is_active' => false]);
+    }
+
+    /**
+     * Tag a job with the skills found in its title, tags and description.
+     */
+    public function syncSkills(JobListing $job, string $tags = ''): void
+    {
+        $job->skills()->sync($this->skillIdsFor($this->classifier->skills($job->title, $tags, (string) $job->description)));
     }
 
     /**

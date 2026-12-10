@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ExperienceLevel;
 use App\Enums\JobCategory;
 use App\Enums\JobType;
+use App\Enums\ReviewStatus;
 use App\Enums\WorkMode;
 use Database\Factories\JobListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,13 +13,15 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'external_id', 'source', 'title', 'slug', 'company', 'location', 'work_mode', 'job_type',
+    'external_id', 'source', 'user_id', 'title', 'slug', 'company', 'company_website', 'location', 'is_india', 'work_mode', 'job_type',
     'experience_level', 'category', 'salary', 'experience', 'description', 'apply_url',
-    'posted_at', 'last_seen_at', 'is_active',
+    'posted_at', 'last_seen_at', 'is_active', 'rank_score', 'review_status', 'review_note',
 ])]
 class JobListing extends Model
 {
@@ -40,12 +43,49 @@ class JobListing extends Model
             'posted_at' => 'date',
             'last_seen_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_india' => 'boolean',
+            'rank_score' => 'integer',
+            'review_status' => ReviewStatus::class,
         ];
     }
 
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /** Source name for jobs employers post on the site (scraped jobs keep their board's name). */
+    public const DIRECT_SOURCE = 'direct';
+
+    /**
+     * Employer who posted this job; null for scraped jobs.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return HasMany<JobClick, $this>
+     */
+    public function clicks(): HasMany
+    {
+        return $this->hasMany(JobClick::class);
+    }
+
+    public function isDirectPost(): bool
+    {
+        return $this->source === self::DIRECT_SOURCE;
+    }
+
+    /**
+     * The application email of a direct post that takes applications by email.
+     */
+    public function applyEmail(): ?string
+    {
+        return str_starts_with((string) $this->apply_url, 'mailto:') ? substr($this->apply_url, 7) : null;
     }
 
     /**
@@ -65,7 +105,7 @@ class JobListing extends Model
     /**
      * Apply the public search filters (all optional) coming from the jobs page query string.
      *
-     * @param  array{q?: ?string, location?: ?string, type?: array<int, string>, mode?: array<int, string>, level?: array<int, string>, category?: ?string, skills?: array<int, string>, posted?: ?int, salary?: bool, company?: ?string}  $filters
+     * @param  array{q?: ?string, location?: ?string, type?: array<int, string>, mode?: array<int, string>, level?: array<int, string>, category?: ?string, india?: bool, skills?: array<int, string>, posted?: ?int, salary?: bool, company?: ?string}  $filters
      */
     #[Scope]
     protected function filter(Builder $query, array $filters): void
@@ -108,6 +148,10 @@ class JobListing extends Model
             $query->where('posted_at', '>=', now()->subDays((int) $filters['posted'])->toDateString());
         }
 
+        if (! empty($filters['india'])) {
+            $query->where('is_india', true);
+        }
+
         if (! empty($filters['salary'])) {
             $query->whereNotNull('salary')->where('salary', '!=', '');
         }
@@ -115,6 +159,16 @@ class JobListing extends Model
         if (! empty($filters['company'])) {
             $query->where('company', $filters['company']);
         }
+    }
+
+    /**
+     * "Recommended" order: remote and India jobs, then Flutter/mobile, AI and management roles,
+     * then senior positions (see JobClassifier::rankScore), newest first within each tier.
+     */
+    #[Scope]
+    protected function recommended(Builder $query): void
+    {
+        $query->orderByDesc('rank_score')->latest('posted_at')->latest('id');
     }
 
     /**

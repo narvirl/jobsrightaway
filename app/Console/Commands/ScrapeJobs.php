@@ -30,7 +30,7 @@ class ScrapeJobs extends Command
         $command = [
             ...preg_split('/\s+/', trim(config('jobscraper.python'))),
             config('jobscraper.script'),
-            ...($queries ? ['-q', $queries] : ['--all-it']),
+            ...($queries ? ['-q', $queries] : ['-q', (string) config('jobscraper.priority_queries'), '--all-it']),
             '--sites', $this->option('sites') ?? config('jobscraper.sites'),
             '--pages', (string) ($this->option('pages') ?? config('jobscraper.pages')),
             '--out', $outPrefix,

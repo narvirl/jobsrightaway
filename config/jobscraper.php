@@ -21,7 +21,10 @@ return [
     // Fast, browser-free sources. Add naukri, foundit, indeed ... only if Playwright is installed on the server.
     'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble'),
 
-    // Empty = broad IT sweep (--all-it). Otherwise comma separated, e.g. "flutter developer,data analyst".
+    // Searched first on every run, then the broad IT sweep. Comma separated.
+    'priority_queries' => env('JOBSCRAPER_PRIORITY_QUERIES', 'flutter developer,mobile developer,android developer,ios developer,react native developer,ai engineer,machine learning engineer,generative ai,engineering manager,product manager,project manager,technical lead'),
+
+    // Set to search only these queries (no broad sweep), e.g. "flutter developer,data analyst".
     'queries' => env('JOBSCRAPER_QUERIES', ''),
 
     'location' => env('JOBSCRAPER_LOCATION', ''),

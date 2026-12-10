@@ -44,8 +44,9 @@
 
     @php
         $user = auth()->user();
-        $navLink = fn (bool $active) => 'relative px-1 py-2 text-sm font-semibold transition '.($active ? 'text-ink-900 after:absolute after:inset-x-0 after:-bottom-[19px] after:h-0.5 after:rounded-full after:bg-brand-600' : 'text-ink-500 hover:text-ink-900');
+        $navLink = fn (bool $active) => 'relative px-1 py-2 text-sm font-semibold whitespace-nowrap transition '.($active ? 'text-ink-900 after:absolute after:inset-x-0 after:-bottom-[19px] after:h-0.5 after:rounded-full after:bg-brand-600' : 'text-ink-500 hover:text-ink-900');
         $isRemote = request()->routeIs('jobs.index') && in_array('remote', (array) request('mode'));
+        $isIndia = request()->routeIs('jobs.index') && request()->boolean('india');
     @endphp
     <header class="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
         <div class="container-page flex h-[68px] items-center gap-8">
@@ -57,10 +58,11 @@
                 <span class="font-display text-lg font-extrabold tracking-tight text-ink-900">jobs<span class="text-brand-600">right</span>away</span>
             </a>
 
-            <nav class="hidden h-full items-center gap-7 lg:flex" aria-label="Main">
-                <a href="{{ route('jobs.index') }}" class="{{ $navLink(request()->routeIs('jobs.*') && ! $isRemote) }}">Find Jobs</a>
+            <nav class="hidden h-full items-center gap-5 lg:flex xl:gap-7" aria-label="Main">
+                <a href="{{ route('jobs.index') }}" class="{{ $navLink(request()->routeIs('jobs.*') && ! $isRemote && ! $isIndia) }}">Find Jobs</a>
                 <a href="{{ route('companies.index') }}" class="{{ $navLink(request()->routeIs('companies.*')) }}">Companies</a>
                 <a href="{{ route('jobs.index', ['mode' => ['remote']]) }}" class="{{ $navLink($isRemote) }}">Remote Jobs</a>
+                <a href="{{ route('jobs.index', ['india' => 1]) }}" class="{{ $navLink($isIndia) }}">Jobs in India</a>
                 <details class="group relative" data-dropdown>
                     <summary class="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink-500 transition hover:text-ink-900 group-open:text-ink-900">
                         Browse
@@ -99,7 +101,10 @@
             </nav>
 
             <div class="ml-auto flex items-center gap-2 sm:gap-3">
-                <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 xl:flex">
+                <a href="{{ route('employer.create') }}" class="hidden items-center gap-2 rounded-full border border-ink-100 px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink-800 transition hover:border-brand-500 hover:text-brand-700 md:flex">
+                    Post a job <span class="rounded-full bg-lime-accent px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-ink-900 uppercase">Free</span>
+                </a>
+                <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 2xl:flex">
                     <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                     Job alerts
                 </a>
@@ -121,7 +126,7 @@
                                 <p class="truncate text-xs text-ink-400">{{ $user->email }}</p>
                             </div>
                             <nav class="py-1 text-sm" aria-label="Account">
-                                @foreach ([['account.dashboard', 'Dashboard'], ['account.profile', 'My profile'], ['account.saved', 'Saved jobs'], ['account.settings', 'Settings']] as [$route, $label])
+                                @foreach ([['account.dashboard', 'Dashboard'], ['account.profile', 'My profile'], ['account.saved', 'Saved jobs'], ['account.jobs.index', 'My job posts'], ['account.settings', 'Settings']] as [$route, $label])
                                     <a href="{{ route($route) }}" class="block rounded-lg px-3 py-2 text-ink-700 hover:bg-ink-50 hover:text-ink-900">{{ $label }}</a>
                                 @endforeach
                             </nav>
@@ -132,8 +137,8 @@
                         </div>
                     </details>
                 @else
-                    <a href="{{ route('login') }}" class="hidden rounded-full px-4 py-2 text-sm font-semibold text-ink-700 transition hover:bg-ink-50 sm:inline-flex">Sign in</a>
-                    <a href="{{ route('register') }}" class="btn-dark !py-2 !text-sm">Create account</a>
+                    <a href="{{ route('login') }}" class="hidden rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink-700 transition hover:bg-ink-50 sm:inline-flex">Sign in</a>
+                    <a href="{{ route('register') }}" class="btn-dark !py-2 !text-sm whitespace-nowrap">Create account</a>
                 @endauth
 
                 <button type="button" data-toggle="#mobile-nav" class="grid size-10 place-items-center rounded-full text-ink-700 hover:bg-ink-50 lg:hidden" aria-label="Open menu" aria-expanded="false">
@@ -147,8 +152,10 @@
                 <a href="{{ route('jobs.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Find Jobs</a>
                 <a href="{{ route('companies.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Companies</a>
                 <a href="{{ route('jobs.index', ['mode' => ['remote']]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Remote Jobs</a>
+                <a href="{{ route('jobs.index', ['india' => 1]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Jobs in India</a>
                 <a href="{{ route('home') }}#categories" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Browse categories</a>
                 <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Job alerts</a>
+                <a href="{{ route('employer.create') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Post a job (free)</a>
                 @guest
                     <a href="{{ route('login') }}" class="mt-2 btn-ghost">Sign in</a>
                 @endguest
@@ -177,14 +184,14 @@
         <div class="container-page grid gap-10 py-14 md:grid-cols-4">
             <div class="md:col-span-2">
                 <p class="font-display text-2xl font-extrabold text-white">jobs<span class="text-lime-accent">right</span>away</p>
-                <p class="mt-3 max-w-sm text-sm leading-6">Fresh tech roles from hundreds of company career pages and job boards, refreshed every single day. You always apply on the employer’s own site.</p>
+                <p class="mt-3 max-w-sm text-sm leading-6">Fresh roles from hundreds of company career pages, job boards and employers who post here directly, refreshed every day. Free for job seekers and employers, always.</p>
             </div>
             <div>
                 <p class="mb-3 text-sm font-semibold text-white">Explore</p>
                 <ul class="space-y-2 text-sm">
                     <li><a class="hover:text-white" href="{{ route('jobs.index') }}">All jobs</a></li>
                     <li><a class="hover:text-white" href="{{ route('jobs.index', ['mode' => ['remote']]) }}">Remote jobs</a></li>
-                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['type' => ['internship']]) }}">Internships</a></li>
+                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['india' => 1]) }}">Jobs in India</a></li>
                     <li><a class="hover:text-white" href="{{ route('jobs.index', ['posted' => 1]) }}">Posted today</a></li>
                 </ul>
             </div>
@@ -194,6 +201,7 @@
                     <li><a class="hover:text-white" href="{{ route('about') }}">About</a></li>
                     <li><a class="hover:text-white" href="{{ route('privacy') }}">Privacy & cookies</a></li>
                     <li><a class="hover:text-white" href="{{ route('companies.index') }}">Companies</a></li>
+                    <li><a class="hover:text-white" href="{{ route('employer.create') }}">Post a job for free</a></li>
                     <li><a class="hover:text-white" href="{{ auth()->check() ? route('account.dashboard') : route('register') }}">{{ auth()->check() ? 'My account' : 'Create account' }}</a></li>
                 </ul>
             </div>

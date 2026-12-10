@@ -14,11 +14,7 @@ class AuthController extends Controller
 {
     public function showLogin(Request $request): View
     {
-        // "Sign in to save" links pass the page to come back to; only same-site URLs are accepted.
-        $return = (string) $request->query('return');
-        if ($return !== '' && str_starts_with($return, rtrim(url('/'), '/').'/')) {
-            $request->session()->put('url.intended', $return);
-        }
+        $this->rememberReturnUrl($request);
 
         return view('auth.login');
     }
@@ -39,9 +35,23 @@ class AuthController extends Controller
         return redirect()->intended(route('account.dashboard'));
     }
 
-    public function showRegister(): View
+    public function showRegister(Request $request): View
     {
+        $this->rememberReturnUrl($request);
+
         return view('auth.register');
+    }
+
+    /**
+     * "Sign in to save" and "post a job" links pass the page to come back to; only same-site URLs are kept.
+     */
+    private function rememberReturnUrl(Request $request): void
+    {
+        $return = (string) $request->query('return');
+
+        if ($return !== '' && str_starts_with($return, rtrim(url('/'), '/').'/')) {
+            $request->session()->put('url.intended', $return);
+        }
     }
 
     public function register(Request $request): RedirectResponse

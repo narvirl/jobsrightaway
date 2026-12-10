@@ -69,4 +69,25 @@ class JobBrowsingTest extends TestCase
 
         $this->get(route('jobs.show', $job))->assertStatus(410);
     }
+
+    public function test_recommended_order_puts_higher_ranked_jobs_first(): void
+    {
+        JobListing::factory()->create(['title' => 'Plain Onsite Role', 'rank_score' => 0, 'posted_at' => now()]);
+        JobListing::factory()->create(['title' => 'Remote Flutter Lead', 'rank_score' => 7, 'posted_at' => now()->subDays(5)]);
+
+        $this->get(route('jobs.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['Remote Flutter Lead', 'Plain Onsite Role']);
+    }
+
+    public function test_jobs_can_be_filtered_to_india(): void
+    {
+        JobListing::factory()->create(['title' => 'Pune Android Developer', 'is_india' => true]);
+        JobListing::factory()->create(['title' => 'Austin Android Developer', 'is_india' => false]);
+
+        $this->get(route('jobs.index', ['india' => 1]))
+            ->assertOk()
+            ->assertSee('Pune Android Developer')
+            ->assertDontSee('Austin Android Developer');
+    }
 }
