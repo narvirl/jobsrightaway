@@ -19,7 +19,7 @@ return [
     'output_dir' => storage_path('app/private/scrapes'),
 
     // Fast, browser-free sources. Add naukri, foundit, indeed ... only if Playwright is installed on the server.
-    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble'),
+    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble,builtin,instahyre,shine'),
 
     // Searched first on every run, then the broad IT sweep. Comma separated.
     'priority_queries' => env('JOBSCRAPER_PRIORITY_QUERIES', 'flutter developer,mobile developer,android developer,ios developer,react native developer,ai engineer,machine learning engineer,generative ai,engineering manager,product manager,project manager,technical lead'),
@@ -28,6 +28,14 @@ return [
     'queries' => env('JOBSCRAPER_QUERIES', ''),
 
     'location' => env('JOBSCRAPER_LOCATION', ''),
+
+    // Free API keys for the adzuna and jooble sources (India-friendly). Passed to the scraper
+    // explicitly so they still work after `php artisan config:cache`.
+    'api_keys' => [
+        'ADZUNA_APP_ID' => env('ADZUNA_APP_ID'),
+        'ADZUNA_APP_KEY' => env('ADZUNA_APP_KEY'),
+        'JOOBLE_API_KEY' => env('JOOBLE_API_KEY'),
+    ],
 
     'pages' => (int) env('JOBSCRAPER_PAGES', 2),
 

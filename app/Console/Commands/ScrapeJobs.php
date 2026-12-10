@@ -40,7 +40,11 @@ class ScrapeJobs extends Command
         $this->info('Running scraper: '.implode(' ', $command));
 
         $result = Process::timeout(config('jobscraper.timeout_seconds'))
-            ->env(['PYTHONIOENCODING' => 'utf-8', 'PYTHONUNBUFFERED' => '1'])
+            ->env([
+                'PYTHONIOENCODING' => 'utf-8',
+                'PYTHONUNBUFFERED' => '1',
+                ...array_filter(config('jobscraper.api_keys'), fn (?string $key) => filled($key)),
+            ])
             ->path(base_path())
             ->run($command, fn (string $type, string $output) => $this->output->write($output));
 

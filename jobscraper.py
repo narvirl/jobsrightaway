@@ -689,6 +689,99 @@ def scrape_jooble(f, a):
     return jobs
 
 
+def _india(a):
+    return not a.location or "india" in a.location.lower()
+
+
+def scrape_builtin(f, a):
+    """Built In (builtin.com) server-rendered search, filtered to jobs in India (incl. remote India)."""
+    jobs = []
+    country = "IND" if _india(a) else ""
+    for p in range(1, a.pages + 1):
+        url = f"https://builtin.com/jobs?search={quote_plus(a.query)}" + (f"&country={country}" if country else "") + (f"&page={p}" if p > 1 else "")
+        soup = BeautifulSoup(f.static(url).text, "html.parser")
+        cards = soup.select('[data-id="job-card"]')
+        if not cards:
+            break
+        for c in cards:
+            link = c.select_one('[data-id="job-card-title"]')
+            if not link:
+                continue
+            attrs = {}
+            for icon in c.select("i[class*=fa-]"):
+                wrap = icon.find_parent("div")
+                span = wrap.find_next_sibling("span") if wrap else None
+                name = next((x for x in icon.get("class", []) if x.startswith("fa-") and x not in ("fa-regular", "fa-solid")), "")
+                if span and name and name not in attrs:
+                    attrs[name] = clean(span.get_text(" "))
+            mode = attrs.get("fa-house-building", "")
+            location = attrs.get("fa-location-dot", "")
+            if mode.lower() == "remote":
+                location = f"Remote - {location}" if location else "Remote"
+            elif mode.lower() == "hybrid":
+                location = f"{location} (Hybrid)"
+            date = c.select_one("span.bg-gray-01")
+            desc = c.select_one("div.fs-sm.text-gray-04")
+            skills = [clean(s.get_text()) for s in c.select("[class*=fs-xs] span, .d-inline-flex span") if 1 < len(clean(s.get_text())) < 40]
+            jobs.append(Job("builtin", clean(link.get_text()), text_of(c, ['[data-id="company-title"]']), location,
+                            urljoin("https://builtin.com", link.get("href", "")), clean(date.get_text()) if date else "",
+                            attrs.get("fa-sack-dollar", ""), attrs.get("fa-trophy", ""),
+                            clean(desc.get_text(" ")) if desc else "", tags=", ".join(dict.fromkeys(skills))[:500]))
+        f.polite()
+    return jobs
+
+
+# words that are not Instahyre skills - "flutter developer" -> "flutter"
+_GENERIC_WORDS = re.compile(r"\b(developer|developers|engineer|engineers|jobs?|specialist|expert)\b", re.I)
+
+
+def scrape_instahyre(f, a):
+    """Instahyre's public job-search JSON (India). Searches by skill, e.g. flutter, android, machine learning."""
+    jobs = []
+    skill = clean(_GENERIC_WORDS.sub("", a.query)) or a.query
+    for p in range(a.pages):
+        d = getj(f, "https://www.instahyre.com/api/v1/job_search", params={"skills": skill, "limit": 35, "offset": p * 35})
+        rows = (d or {}).get("objects", [])
+        if not rows:
+            break
+        for j in rows:
+            emp = j.get("employer") or {}
+            jobs.append(Job("instahyre", clean(j.get("title")), clean(emp.get("company_name")),
+                            clean(j.get("locations")) or "India", j.get("sourced_apply_url") or j.get("public_url", ""),
+                            description=clean(emp.get("instahyre_note")), tags=", ".join(j.get("keywords") or [])))
+        if not (d.get("meta") or {}).get("next"):
+            break
+        f.polite()
+    return jobs
+
+
+def scrape_shine(f, a):
+    """Shine.com server-rendered search results (India)."""
+    jobs = []
+    loc = f"-in-{slugify(a.location)}" if a.location and not _india(a) else ""
+    for p in range(1, a.pages + 1):
+        url = f"https://www.shine.com/job-search/{slugify(a.query)}-jobs{loc}{'-%d' % p if p > 1 else ''}"
+        soup = BeautifulSoup(f.static(url).text, "html.parser")
+        cards = soup.select("article[class*=result-card_card]")
+        if not cards:
+            break
+        for c in cards:
+            link = c.select_one("h2 a[href]")
+            if not link:
+                continue
+            meta = [clean(m.get_text()) for m in c.select("[class*=result-card_meta-text]")]
+            exp = next((m for m in meta if re.search(r"yrs?\b", m, re.I)), "")
+            salary = next((m for m in meta if m != exp and re.search(r"lakh|lpa|₹|disclosed|\d+\s*-\s*\d+", m, re.I)), "")
+            location = next((m for m in reversed(meta) if m not in (exp, salary)), "India")
+            skills = [clean(s.get_text()).strip("· ").strip() for s in c.select("[class*=result-card_skills-item]")]
+            jobs.append(Job("shine", clean(link.get_text()), text_of(c, ["[class*=result-card_company]"]), location,
+                            urljoin("https://www.shine.com", link.get("href", "").split("?")[0]),
+                            text_of(c, ["[class*=result-card_posted]"]), "" if "disclosed" in salary.lower() else salary,
+                            exp, tags=", ".join(s for s in skills if s)))
+        f.polite()
+    return jobs
+
+
 def make_generic(name, build_url, hint, base, wait=None):
     """Browser-based scraper: JSON-LD -> captured XHR JSON -> link heuristics."""
     def run(f, a):
@@ -718,7 +811,6 @@ def _l(a):
 
 
 scrape_foundit = make_generic("foundit", lambda a, p: f"https://www.foundit.in/srp/results?query={_q(a)}&locations={_l(a)}&start={p * 15}&limit=15", r"/job/", "https://www.foundit.in")
-scrape_shine = make_generic("shine", lambda a, p: f"https://www.shine.com/job-search/{slugify(a.query)}-jobs{'-in-' + slugify(a.location) if a.location else ''}{'-%d' % (p + 1) if p else ''}", r"/jobs/", "https://www.shine.com")
 scrape_timesjobs = make_generic("timesjobs", lambda a, p: f"https://www.timesjobs.com/candidate/job-search.html?searchType=personalizedSearch&from=submit&txtKeywords={_q(a)}&txtLocation={_l(a)}&sequence={p + 1}", r"job-detail|jobdetail", "https://www.timesjobs.com")
 scrape_hirist = make_generic("hirist", lambda a, p: f"https://www.hirist.tech/search/{slugify(a.query)}.html?page={p + 1}", r"/j/", "https://www.hirist.tech")
 scrape_dice = make_generic("dice", lambda a, p: f"https://www.dice.com/jobs?q={_q(a)}&location={_l(a)}&page={p + 1}", r"/job-detail/", "https://www.dice.com")
@@ -726,7 +818,6 @@ scrape_glassdoor = make_generic("glassdoor", lambda a, p: f"https://www.glassdoo
 scrape_wellfound = make_generic("wellfound", lambda a, p: f"https://wellfound.com/role/{slugify(a.query)}", r"/jobs/\d+", "https://wellfound.com")
 scrape_simplyhired = make_generic("simplyhired", lambda a, p: f"https://www.simplyhired.co.in/search?q={_q(a)}&l={_l(a)}&pn={p + 1}", r"/job/", "https://www.simplyhired.co.in")
 scrape_ycombinator = make_generic("workatastartup", lambda a, p: f"https://www.workatastartup.com/jobs?query={_q(a)}", r"/jobs/\d+", "https://www.workatastartup.com")
-scrape_instahyre = make_generic("instahyre", lambda a, p: f"https://www.instahyre.com/search-jobs/?q={_q(a)}&location={_l(a)}", r"/job-\d+|/job/", "https://www.instahyre.com")
 scrape_cutshort = make_generic("cutshort", lambda a, p: f"https://cutshort.io/jobs/{slugify(a.query)}-jobs", r"/job/", "https://cutshort.io")
 scrape_internshala = make_generic("internshala", lambda a, p: f"https://internshala.com/jobs/{slugify(a.query)}-jobs/page-{p + 1}", r"/job/detail/", "https://internshala.com")
 scrape_apna = make_generic("apna", lambda a, p: f"https://apna.co/jobs?search={_q(a)}&location={_l(a)}", r"/job/", "https://apna.co")
@@ -738,6 +829,7 @@ SCRAPERS = {
     "timesjobs": (scrape_timesjobs, False), "hirist": (scrape_hirist, False),
     "instahyre": (scrape_instahyre, False), "cutshort": (scrape_cutshort, False),
     "internshala": (scrape_internshala, False), "apna": (scrape_apna, False),
+    "builtin": (scrape_builtin, False),
     # Gulf
     "naukrigulf": (scrape_naukrigulf, False),
     # Global
@@ -756,7 +848,8 @@ SCRAPERS = {
 }
 # the fast, reliable group - good default when you want results without bot-check headaches
 API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
-             "themuse", "remotive", "jobicy", "adzuna", "jooble", "linkedin"]
+             "themuse", "remotive", "jobicy", "adzuna", "jooble", "linkedin",
+             "builtin", "instahyre", "shine"]
 
 
 # -------------------------------------------------------------------- main
