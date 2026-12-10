@@ -18,8 +18,8 @@ Schedule::command('alerts:send daily')
     ->withoutOverlapping(120)
     ->appendOutputTo(storage_path('logs/alerts.log'));
 
-// LinkedIn — 3 posts/day: morning spotlight, afternoon roundup, evening engagement
-foreach ([1 => '09:00', 2 => '13:00', 3 => '18:30'] as $slot => $time) {
+// LinkedIn — 6 posts/day
+foreach ([1 => '09:00', 2 => '10:00', 3 => '13:00', 4 => '16:00', 5 => '19:00', 6 => '21:00'] as $slot => $time) {
     Schedule::command("linkedin:post --slot={$slot}")
         ->timezone('Asia/Kolkata')
         ->dailyAt($time)

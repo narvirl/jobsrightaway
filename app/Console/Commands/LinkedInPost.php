@@ -10,10 +10,10 @@ use Illuminate\Support\Collection;
 class LinkedInPost extends Command
 {
     protected $signature = 'linkedin:post
-                            {--slot=auto : Which slot to post (1=morning 2=afternoon 3=evening or auto)}
+                            {--slot=auto : Slot 1-6 or auto}
                             {--dry-run   : Print the post without sending it}';
 
-    protected $description = 'Post 1 job update to LinkedIn (runs 3×/day via scheduler)';
+    protected $description = 'Post 1 job update to LinkedIn (runs 6×/day via scheduler)';
 
     public function handle(LinkedInService $linkedin): int
     {
@@ -27,9 +27,12 @@ class LinkedInPost extends Command
         }
 
         $content = match ($slot) {
-            1 => $this->spotlightPost($jobs->first()),
-            2 => $this->roundupPost($jobs->take(3)),
-            3 => $this->engagementPost($jobs->first()),
+            1 => $this->spotlightPost($jobs->first()),        // 9 AM  — spotlight
+            2 => $this->urgentPost($jobs->first()),           // 10 AM — urgent/FOMO
+            3 => $this->roundupPost($jobs->take(3)),          // 1 PM  — 3-job roundup
+            4 => $this->questionPost($jobs->first()),         // 4 PM  — curiosity hook
+            5 => $this->engagementPost($jobs->first()),       // 7 PM  — engagement
+            6 => $this->nightPost($jobs->first()),            // 9 PM  — short & punchy
             default => $this->spotlightPost($jobs->first()),
         };
 
@@ -58,9 +61,12 @@ class LinkedInPost extends Command
         $hour = (int) now()->setTimezone('Asia/Kolkata')->format('H');
 
         return match (true) {
-            $hour < 12 => 1,
-            $hour < 16 => 2,
-            default => 3,
+            $hour < 10 => 1,
+            $hour < 12 => 2,
+            $hour < 15 => 3,
+            $hour < 19 => 4,
+            $hour < 21 => 5,
+            default => 6,
         };
     }
 
@@ -71,7 +77,7 @@ class LinkedInPost extends Command
             ->whereNotNull('apply_url')
             ->orderByDesc('rank_score')
             ->orderByDesc('posted_at')
-            ->limit($slot === 2 ? 3 : 1)
+            ->limit($slot === 3 ? 3 : 1)
             ->get();
     }
 
@@ -140,6 +146,77 @@ class LinkedInPost extends Command
         💙 Like if you're open to opportunities
         💬 Comment your experience level below
         🔔 Follow @JobsRightAway for daily picks
+
+        {$tags}
+        POST;
+    }
+
+    private function urgentPost(JobListing $job): string
+    {
+        $emoji = $this->roleEmoji($job->title);
+        $tags = $this->hashtags($job);
+        $url = url("/jobs/{$job->id}");
+        $company = $job->company ?: 'A top company';
+        $loc = $job->location ?: 'India / Remote';
+        $salary = $this->salaryLine($job);
+
+        return <<<POST
+        ⚡ Just Posted — Don't Scroll Past This!
+
+        {$emoji} {$job->title}
+        🏢 {$company}
+        📍 {$loc}
+        {$salary}
+        → Apply now: {$url}
+
+        ♻️ Repost — you might help someone land their dream job
+        💬 Tag someone who needs this
+
+        {$tags}
+        POST;
+    }
+
+    private function questionPost(JobListing $job): string
+    {
+        $emoji = $this->roleEmoji($job->title);
+        $tags = $this->hashtags($job);
+        $url = url("/jobs/{$job->id}");
+        $skill = $this->primarySkill($job->title);
+        $company = $job->company ?: 'A great company';
+        $loc = $job->location ?: 'India / Remote';
+
+        return <<<POST
+        Are you a {$skill} looking for your next big move? 🤔
+
+        {$emoji} {$company} has an opening:
+        → {$job->title}
+        📍 {$loc}
+
+        Apply here: {$url}
+
+        💬 What's your notice period? Drop it below 👇
+        🔔 Follow for more opportunities like this
+
+        {$tags}
+        POST;
+    }
+
+    private function nightPost(JobListing $job): string
+    {
+        $emoji = $this->roleEmoji($job->title);
+        $tags = $this->hashtags($job);
+        $url = url("/jobs/{$job->id}");
+        $company = $job->company ?: 'Top company';
+
+        return <<<POST
+        Last job alert of the day 🌙
+
+        {$emoji} {$job->title} at {$company}
+        🔗 {$url}
+
+        💙 Like to save for tomorrow
+        💬 Comment INTERESTED if you want details
+        🔔 Follow @JobsRightAway — new jobs every morning
 
         {$tags}
         POST;
