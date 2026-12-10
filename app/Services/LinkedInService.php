@@ -42,17 +42,17 @@ class LinkedInService
     public function me(string $token): string
     {
         $res = Http::withToken($token)
-            ->get('https://api.linkedin.com/v2/userinfo');
+            ->get('https://api.linkedin.com/v2/me');
 
         $this->assertOk($res, 'Profile lookup');
 
-        $sub = $res->json('sub');
+        $id = $res->json('id');
 
-        if (! $sub) {
-            throw new RuntimeException('Could not read profile sub from: '.$res->body());
+        if (! $id) {
+            throw new RuntimeException('Could not read id from: '.$res->body());
         }
 
-        return "urn:li:person:{$sub}";
+        return "urn:li:person:{$id}";
     }
 
     /** Returns list of organizations the token can post to. */
