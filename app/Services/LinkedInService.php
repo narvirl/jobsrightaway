@@ -85,22 +85,21 @@ class LinkedInService
 
         $res = Http::withToken($token)
             ->withHeaders([
+                'LinkedIn-Version' => self::VERSION,
                 'X-Restli-Protocol-Version' => '2.0.0',
-                'Content-Type' => 'application/json',
             ])
             ->asJson()
-            ->post('https://api.linkedin.com/v2/ugcPosts', [
+            ->post(self::API.'/posts', [
                 'author' => $author,
+                'commentary' => $content,
+                'visibility' => 'PUBLIC',
+                'distribution' => [
+                    'feedDistribution' => 'MAIN_FEED',
+                    'targetEntities' => [],
+                    'thirdPartyDistributionChannels' => [],
+                ],
                 'lifecycleState' => 'PUBLISHED',
-                'specificContent' => [
-                    'com.linkedin.ugc.ShareContent' => [
-                        'shareCommentary' => ['text' => $content],
-                        'shareMediaCategory' => 'NONE',
-                    ],
-                ],
-                'visibility' => [
-                    'com.linkedin.ugc.MemberNetworkVisibility' => 'PUBLIC',
-                ],
+                'isReshareDisabledByAuthor' => false,
             ]);
 
         $this->assertOk($res, 'Post');
