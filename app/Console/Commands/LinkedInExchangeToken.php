@@ -28,24 +28,14 @@ class LinkedInExchangeToken extends Command
         $this->line($token);
 
         $this->newLine();
-        $this->info('Fetching your LinkedIn Pages...');
-        $orgs = $linkedin->organizations($token);
-
-        if (empty($orgs)) {
-            $this->warn('No organization admin roles found. Make sure the LinkedIn Page is linked to this app.');
-
-            return self::SUCCESS;
-        }
-
-        $this->table(['URN', 'Role'], array_map(fn ($o) => [
-            $o['organization'] ?? '—',
-            $o['role'] ?? '—',
-        ], $orgs));
+        $this->info('Fetching your LinkedIn profile URN...');
+        $personUrn = $linkedin->me($token);
+        $this->line("Person URN: {$personUrn}");
 
         $this->newLine();
         $this->info('Add these to your .env on the server:');
         $this->line("LINKEDIN_ACCESS_TOKEN={$token}");
-        $this->line('LINKEDIN_ORG_URN='.($orgs[0]['organization'] ?? 'urn:li:organization:XXXXX'));
+        $this->line("LINKEDIN_ORG_URN={$personUrn}");
 
         return self::SUCCESS;
     }

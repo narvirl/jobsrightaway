@@ -10,7 +10,7 @@ class LinkedInService
 {
     private const API = 'https://api.linkedin.com/rest';
 
-    private const VERSION = '202410';
+    private const VERSION = '202306';
 
     public function authUrl(): string
     {
@@ -36,6 +36,23 @@ class LinkedInService
         $this->assertOk($res, 'Token exchange');
 
         return $res->json();
+    }
+
+    /** Returns the authenticated member's person URN, e.g. urn:li:person:ABC123 */
+    public function me(string $token): string
+    {
+        $res = Http::withToken($token)
+            ->get('https://api.linkedin.com/v2/userinfo');
+
+        $this->assertOk($res, 'Profile lookup');
+
+        $sub = $res->json('sub');
+
+        if (! $sub) {
+            throw new RuntimeException('Could not read profile sub from: '.$res->body());
+        }
+
+        return "urn:li:person:{$sub}";
     }
 
     /** Returns list of organizations the token can post to. */
