@@ -12,7 +12,17 @@ return [
     |
     */
 
-    'python' => env('JOBSCRAPER_PYTHON', PHP_OS_FAMILY === 'Windows' ? 'py -3' : 'python3'),
+    'python' => env('JOBSCRAPER_PYTHON', PHP_OS_FAMILY === 'Windows' ? 'py -3' : (function () {
+        // Hostinger CloudLinux has Python 3.7+ under /opt/alt; prefer the newest available.
+        foreach (['/opt/alt/python311/usr/bin/python3', '/opt/alt/python310/usr/bin/python3',
+                  '/opt/alt/python39/usr/bin/python3', '/opt/alt/python38/usr/bin/python3',
+                  '/opt/alt/python37/usr/bin/python3'] as $p) {
+            if (is_executable($p)) {
+                return $p;
+            }
+        }
+        return 'python3';
+    })()),
 
     'script' => base_path('jobscraper.py'),
 
