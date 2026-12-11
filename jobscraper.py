@@ -692,12 +692,19 @@ def scrape_jsearch(f, a):
         print(f"  [jsearch] daily limit reached ({daily_calls}/6 calls today) — skipping")
         return []
 
-    # Flutter-focused queries; rotate to maximise variety while staying within limit
-    base_queries = [
-        "flutter developer", "flutter mobile developer",
-        "flutter dart developer", "flutter iOS android developer",
-        "react native developer", "cross platform mobile developer",
+    # 2 Flutter + 4 rotating other tech roles (cycle daily for variety)
+    flutter_queries = ["flutter developer", "flutter mobile developer"]
+    other_queries = [
+        "react developer", "node.js developer", "python developer",
+        "data engineer", "devops engineer", "full stack developer",
+        "android developer", "iOS developer", "AI engineer",
+        "machine learning engineer", "backend developer", "cloud engineer",
     ]
+    from datetime import datetime as _dt
+    day_offset = _dt.now().timetuple().tm_yday
+    # Pick 4 different "other" queries each day by rotating through the list
+    todays_others = [other_queries[(day_offset + i) % len(other_queries)] for i in range(4)]
+    base_queries = flutter_queries + todays_others
     if a.query:
         base_queries = [a.query] + [q for q in base_queries if q.lower() != a.query.lower()]
     queries_today = base_queries[:6 - daily_calls]
