@@ -387,7 +387,10 @@ def want(a, *texts):
         return True
     if a.match_terms is IT_TERMS:
         return any(t in blob for t in terms)
-    return any(all(w in blob for w in t.lower().split()) for t in terms)
+    # Exact phrase match (all words present), OR key-tech word alone (first word of term).
+    # e.g. "flutter developer" matches "Flutter Engineer" because "flutter" is in blob.
+    return any(all(w in blob for w in t.lower().split()) for t in terms) or \
+           any(t.lower().split()[0] in blob for t in terms if t.strip())
 
 
 def loc_ok(a, loc):
@@ -663,22 +666,24 @@ def scrape_startup_jobs(f, a):
 
 
 def scrape_nodesk(f, a):
-    """NodeDesk remote jobs — RSS, no key needed."""
+    """Remoteive remote jobs RSS (nodesk 404'd, remoteive is live)."""
     import xml.etree.ElementTree as ET
-    try:
-        root = ET.fromstring(f.static("https://nodesk.co/remote-jobs/rss/", headers={
-            "User-Agent": "Mozilla/5.0"}).content)
-    except Exception:
-        return []
-    jobs = []
-    for item in root.iter("item"):
-        title = clean(item.findtext("title"))
-        if not want(a, title):
+    for url in ["https://remoteive.com/feed/jobs", "https://remoteok.com/remote-jobs.rss"]:
+        try:
+            root = ET.fromstring(f.static(url, headers={"User-Agent": "Mozilla/5.0"}).content)
+            jobs = []
+            for item in root.iter("item"):
+                title = clean(item.findtext("title"))
+                if not want(a, title):
+                    continue
+                jobs.append(Job("nodesk", title, "", "Remote", item.findtext("link", ""),
+                                clean(item.findtext("pubDate")),
+                                description=strip_html(item.findtext("description", ""))[:DESC_LEN]))
+            if jobs:
+                return jobs
+        except Exception:
             continue
-        jobs.append(Job("nodesk", title, "", "Remote", item.findtext("link", ""),
-                        clean(item.findtext("pubDate")),
-                        description=strip_html(item.findtext("description", ""))[:DESC_LEN]))
-    return jobs
+    return []
 
 
 def scrape_authentic_jobs(f, a):
@@ -704,12 +709,13 @@ def scrape_authentic_jobs(f, a):
 
 
 def scrape_jobs_via_rss(f, a):
-    """Aggregate small but reliable free RSS job feeds (EuropeRemotely, Remoters, Jobspresso)."""
+    """Aggregate small but reliable free RSS job feeds."""
     import xml.etree.ElementTree as ET
     feeds = [
-        ("europeremotely", "https://europeremotely.com/jobs.rss"),
         ("jobspresso", "https://jobspresso.co/feed/"),
-        ("remotehabitat", "https://remotehabitat.com/jobs/rss/"),
+        ("authentic-jobs", "https://authenticjobs.com/jobs/rss/"),
+        ("wphired", "https://www.wphired.com/feed/"),
+        ("jobsintech", "https://jobsintech.io/jobs.rss"),
     ]
     jobs = []
     for source, url in feeds:
