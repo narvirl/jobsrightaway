@@ -95,7 +95,7 @@
 
                         <fieldset>
                             <legend class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">Category</legend>
-                            <select name="category" class="field !py-2.5">
+                            <select name="category" class="field-select !py-2.5">
                                 <option value="">All categories</option>
                                 @foreach (JobCategory::cases() as $category)
                                     @continue(empty($facets['category'][$category->value]))
@@ -118,7 +118,7 @@
 
                         <fieldset>
                             <legend class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">Date posted</legend>
-                            <select name="posted" class="field !py-2.5">
+                            <select name="posted" class="field-select !py-2.5">
                                 <option value="">Any time</option>
                                 @foreach ([1 => 'Last 24 hours', 3 => 'Last 3 days', 7 => 'Last 7 days', 14 => 'Last 14 days', 30 => 'Last 30 days'] as $days => $label)
                                     <option value="{{ $days }}" @selected((int) ($filters['posted'] ?? 0) === $days)>{{ $label }}</option>
@@ -154,7 +154,7 @@
                         </button>
                         <label class="flex items-center gap-2 text-sm text-ink-500">
                             <span class="hidden sm:inline">Sort</span>
-                            <select name="sort" class="rounded-full border border-ink-100 bg-ink-50 px-3 py-2 text-sm font-medium text-ink-800 outline-none focus:border-brand-500">
+                            <select name="sort" class="appearance-none cursor-pointer rounded-full border border-ink-100 bg-ink-50 py-2 pr-8 pl-3 text-sm font-medium text-ink-800 outline-none focus:border-brand-500" style="background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%236b7280'%3E%3Cpath fill-rule='evenodd' d='M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E\");background-repeat:no-repeat;background-position:right 0.5rem center;background-size:1rem">
                                 <option value="recommended" @selected($sort === 'recommended')>Recommended</option>
                                 <option value="newest" @selected($sort === 'newest')>Newest</option>
                                 <option value="relevant" @selected($sort === 'relevant')>Most relevant</option>

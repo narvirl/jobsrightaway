@@ -16,7 +16,7 @@
     <div class="grid gap-6 sm:grid-cols-2">
         <div>
             <label for="category" class="field-label">Category</label>
-            <select id="category" name="category" class="field" required>
+            <select id="category" name="category" class="field-select" required>
                 @foreach (\App\Enums\JobCategory::cases() as $category)
                     <option value="{{ $category->value }}" @selected($old('category', $job->category?->value) === $category->value)>{{ $category->label() }}</option>
                 @endforeach
@@ -25,7 +25,7 @@
         </div>
         <div>
             <label for="experience_level" class="field-label">Experience level</label>
-            <select id="experience_level" name="experience_level" class="field" required>
+            <select id="experience_level" name="experience_level" class="field-select" required>
                 @foreach (\App\Enums\ExperienceLevel::cases() as $level)
                     <option value="{{ $level->value }}" @selected($old('experience_level', $job->experience_level?->value ?? 'senior') === $level->value)>{{ $level->label() }}</option>
                 @endforeach
@@ -34,7 +34,7 @@
         </div>
         <div>
             <label for="job_type" class="field-label">Job type</label>
-            <select id="job_type" name="job_type" class="field" required>
+            <select id="job_type" name="job_type" class="field-select" required>
                 @foreach (\App\Enums\JobType::cases() as $type)
                     <option value="{{ $type->value }}" @selected($old('job_type', $job->job_type?->value) === $type->value)>{{ $type->label() }}</option>
                 @endforeach
@@ -43,7 +43,7 @@
         </div>
         <div>
             <label for="work_mode" class="field-label">Work mode</label>
-            <select id="work_mode" name="work_mode" class="field" required>
+            <select id="work_mode" name="work_mode" class="field-select" required>
                 @foreach (\App\Enums\WorkMode::cases() as $mode)
                     <option value="{{ $mode->value }}" @selected($old('work_mode', $job->work_mode?->value) === $mode->value)>{{ $mode->label() }}</option>
                 @endforeach

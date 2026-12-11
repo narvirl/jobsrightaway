@@ -8,7 +8,7 @@
     </div>
     <div>
         <label for="experience_years" class="field-label">Years of experience</label>
-        <select id="experience_years" name="experience_years" class="field" required>
+        <select id="experience_years" name="experience_years" class="field-select" required>
             <option value="">Select…</option>
             @foreach ([0 => 'Less than 1 year', 1 => '1 year', 2 => '2 years', 3 => '3 years', 5 => '4–5 years', 8 => '6–8 years', 10 => '9–12 years', 15 => '13+ years'] as $years => $label)
                 <option value="{{ $years }}" @selected((string) $value('experience_years') === (string) $years)>{{ $label }}</option>
