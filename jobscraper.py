@@ -623,7 +623,64 @@ def scrape_jobicy(f, a):
 
 
 def scrape_linkedin(f, a):
-    """LinkedIn's public guest endpoint (no login). Rate-limited; ToS-restricted - use sparingly."""
+    """LinkedIn jobs via Playwright (real browser, bypasses rate limiting). Falls back to guest API."""
+    try:
+        from playwright.sync_api import sync_playwright
+        return _scrape_linkedin_playwright(a)
+    except ImportError:
+        pass
+    return _scrape_linkedin_requests(f, a)
+
+
+def _scrape_linkedin_playwright(a):
+    from playwright.sync_api import sync_playwright
+    jobs = []
+    queries = [a.query] if a.query else ["flutter developer", "react native developer", "mobile developer"]
+    location = quote_plus(a.location or "")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        ctx = browser.new_context(user_agent=(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        ))
+        page = ctx.new_page()
+        for q in queries:
+            url = (f"https://www.linkedin.com/jobs/search?keywords={quote_plus(q)}"
+                   f"&location={location}&f_TPR=r86400&sortBy=DD")
+            try:
+                page.goto(url, timeout=30000, wait_until="domcontentloaded")
+                page.wait_for_timeout(2000)
+                cards = page.evaluate("""() => {
+                    const cards = document.querySelectorAll('.job-search-card, [data-entity-urn]');
+                    const jobs = [];
+                    cards.forEach(card => {
+                        const title = card.querySelector('.base-search-card__title, h3')?.innerText?.trim();
+                        const company = card.querySelector('.base-search-card__subtitle a, h4 a')?.innerText?.trim();
+                        const location = card.querySelector('.job-search-card__location')?.innerText?.trim();
+                        const link = card.querySelector('a.base-card__full-link, a[href*="/jobs/view/"]')?.href;
+                        const date = card.querySelector('time')?.getAttribute('datetime');
+                        if (title && link) jobs.push({ title, company, location, link, date });
+                    });
+                    return jobs;
+                }""")
+                for j in cards:
+                    jobs.append(Job(
+                        "linkedin",
+                        clean(j.get("title")),
+                        clean(j.get("company")),
+                        clean(j.get("location")),
+                        (j.get("link") or "").split("?")[0],
+                        (j.get("date") or "")[:10],
+                    ))
+            except Exception as e:
+                print(f"  [linkedin-pw] error on '{q}': {e}")
+        browser.close()
+    print(f"  [linkedin-pw] scraped {len(jobs)} jobs via Playwright")
+    return jobs
+
+
+def _scrape_linkedin_requests(f, a):
+    """Fallback: LinkedIn guest API (rate-limited)."""
     jobs = []
     for p in range(a.pages * 2):
         url = ("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
