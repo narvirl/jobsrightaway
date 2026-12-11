@@ -669,6 +669,81 @@ def scrape_adzena(f, a):
     return jobs
 
 
+def scrape_jsearch(f, a):
+    """OpenWebNinja JSearch API — capped at 6 calls/day (200 req/month free plan)."""
+    import os, json as _json
+    from datetime import date
+
+    key = os.getenv("JSEARCH_API_KEY")
+    if not key:
+        print("  [jsearch] set JSEARCH_API_KEY to enable")
+        return []
+
+    # Daily rate-limit: track calls in storage/jsearch_usage.json
+    usage_file = os.path.join(os.path.dirname(__file__), "storage", "jsearch_usage.json")
+    today = str(date.today())
+    try:
+        with open(usage_file) as fh:
+            usage = _json.load(fh)
+    except (FileNotFoundError, ValueError):
+        usage = {}
+    daily_calls = usage.get(today, 0)
+    if daily_calls >= 6:
+        print(f"  [jsearch] daily limit reached ({daily_calls}/6 calls today) — skipping")
+        return []
+
+    # Rotate queries to get variety across different scrape runs
+    base_queries = [
+        a.query or "software developer",
+        "flutter developer", "react developer", "node.js developer",
+        "python developer", "data engineer", "devops engineer",
+    ]
+    # Pick queries we haven't exhausted today (cycle by day-of-year)
+    from datetime import datetime as _dt
+    day_offset = _dt.now().timetuple().tm_yday
+    queries_today = base_queries[day_offset % len(base_queries):(day_offset % len(base_queries)) + (6 - daily_calls)]
+    if a.query:
+        queries_today = [a.query] + [q for q in queries_today if q != a.query]
+    queries_today = queries_today[:6 - daily_calls]
+
+    jobs, calls_made = [], 0
+    for q in queries_today:
+        try:
+            resp = f.session.get(
+                "https://api.openwebninja.com/jsearch/search-v2",
+                params={"query": q + (" " + a.location if a.location else "")},
+                headers={"X-API-Key": key},
+                timeout=30,
+            )
+            calls_made += 1
+            data = resp.json()
+            for j in data.get("data", []):
+                jobs.append(Job(
+                    "jsearch",
+                    clean(j.get("job_title")),
+                    clean(j.get("employer_name")),
+                    clean(j.get("job_city") or j.get("job_country") or ""),
+                    j.get("job_apply_link") or j.get("job_google_link") or "",
+                    (j.get("job_posted_at_datetime_utc") or "")[:10],
+                    clean(j.get("job_salary_currency", "") + " " + str(j.get("job_min_salary") or "") +
+                          ("-" + str(j.get("job_max_salary")) if j.get("job_max_salary") else "")),
+                    description=strip_html(j.get("job_description", ""))[:DESC_LEN],
+                    job_type=clean(j.get("job_employment_type") or ""),
+                ))
+        except Exception as e:
+            print(f"  [jsearch] error on query '{q}': {e}")
+            break
+
+    # Save updated usage
+    usage[today] = daily_calls + calls_made
+    os.makedirs(os.path.dirname(usage_file), exist_ok=True)
+    with open(usage_file, "w") as fh:
+        _json.dump({k: v for k, v in usage.items() if k >= str(date.today())}, fh)
+
+    print(f"  [jsearch] used {calls_made} call(s) today ({usage[today]}/6 daily limit)")
+    return jobs
+
+
 def scrape_jooble(f, a):
     import os
     key = os.getenv("JOOBLE_API_KEY")
@@ -845,10 +920,11 @@ SCRAPERS = {
     "himalayas": (scrape_himalayas, True), "themuse": (scrape_themuse, True),
     "remotive": (scrape_remotive, False), "jobicy": (scrape_jobicy, False),
     "adzuna": (scrape_adzena, False), "jooble": (scrape_jooble, False),
+    "jsearch": (scrape_jsearch, True),
 }
 # the fast, reliable group - good default when you want results without bot-check headaches
 API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
-             "themuse", "remotive", "jobicy", "adzuna", "jooble", "linkedin",
+             "themuse", "remotive", "jobicy", "adzuna", "jooble", "jsearch", "linkedin",
              "builtin", "instahyre", "shine"]
 
 

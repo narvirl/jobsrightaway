@@ -34,7 +34,8 @@ return [
     'api_keys' => [
         'ADZUNA_APP_ID' => env('ADZUNA_APP_ID'),
         'ADZUNA_APP_KEY' => env('ADZUNA_APP_KEY'),
-        'JOOBLE_API_KEY' => env('JOOBLE_API_KEY'),
+        'JOOBLE_API_KEY'  => env('JOOBLE_API_KEY'),
+        'JSEARCH_API_KEY' => env('JSEARCH_API_KEY'),
     ],
 
     'pages' => (int) env('JOBSCRAPER_PAGES', 2),
