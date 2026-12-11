@@ -442,11 +442,32 @@ def norm_date(v):
 
 
 # ================================================= BULK feeds / APIs (no browser)
-DEFAULT_BOARDS = """stripe airbnb figma databricks cloudflare datadog gitlab coinbase robinhood
+DEFAULT_BOARDS = """
+stripe airbnb figma databricks cloudflare datadog gitlab coinbase robinhood
 discord pinterest instacart anthropic vercel mongodb elastic twilio okta dropbox reddit
 squarespace asana lyft doordash gusto brex flexport samsara toast roblox duolingo
 openai linear ramp notion plaid retool deel remote cred meesho razorpay postman
-browserstack zeta groww phonepe freshworks zoho swiggy dream11 sharechat""".split()
+browserstack zeta groww phonepe freshworks zoho swiggy dream11 sharechat
+shopify atlassian canva intercom hubspot zendesk drift airtable zapier webflow miro loom
+supabase planetscale hasura prisma railway neon clerk convex
+wix typeform hotjar amplitude segment mixpanel pagerduty
+grab gojek tokopedia flipkart myntra nykaa zomato swiggy urbancompany
+byjus unacademy upstox smallcase niyo jupiter jar khatabook
+ola paytm polygon zerodha zepto blinkit
+verygoodventures invertase superformula
+figma notion linear loom retool airplane
+shipbob faire lattice rippling carta mercury
+gusto remote ramp brex airbase
+coinbase kraken gemini paxos consensys
+huggingface cohere cohere mistral
+cursor replit codeium tabnine
+render fly modal replicate
+prismatic courier stytch authzed
+clickhouse motherduck turso
+vanta drata secureframe
+modern-treasury mercury column treasury-prime
+acme-corp thoughtworks
+""".split()
 
 
 def scrape_ats(f, a):
@@ -620,6 +641,112 @@ def scrape_jobicy(f, a):
                 job_type=", ".join(j.get("jobType") or []) if isinstance(j.get("jobType"), list) else clean(j.get("jobType")),
                 tags=", ".join(j.get("jobIndustry") or []) if isinstance(j.get("jobIndustry"), list) else "")
             for j in d.get("jobs", [])]
+
+
+def scrape_startup_jobs(f, a):
+    """startup.jobs — public JSON API, no key needed."""
+    jobs = []
+    for p in range(1, a.pages + 2):
+        d = getj(f, f"https://startup.jobs/api/v2/jobs?limit=50&page={p}&search={quote_plus(a.query)}")
+        if not d or not d.get("jobs"):
+            break
+        for j in d["jobs"]:
+            if not want(a, j.get("title", ""), j.get("jobTypes", [])):
+                continue
+            locs = j.get("locations") or [{}]
+            loc = ", ".join(filter(None, [locs[0].get("city"), locs[0].get("country")])) if locs else "Remote"
+            jobs.append(Job("startup.jobs", clean(j.get("title")), clean((j.get("company") or {}).get("name")),
+                            loc, j.get("applyUrl") or j.get("url", ""), (j.get("publishedAt") or "")[:10],
+                            description=strip_html(j.get("description", ""))[:DESC_LEN]))
+        time.sleep(0.5)
+    return jobs
+
+
+def scrape_nodesk(f, a):
+    """NodeDesk remote jobs — RSS, no key needed."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(f.static("https://nodesk.co/remote-jobs/rss/", headers={
+            "User-Agent": "Mozilla/5.0"}).content)
+    except Exception:
+        return []
+    jobs = []
+    for item in root.iter("item"):
+        title = clean(item.findtext("title"))
+        if not want(a, title):
+            continue
+        jobs.append(Job("nodesk", title, "", "Remote", item.findtext("link", ""),
+                        clean(item.findtext("pubDate")),
+                        description=strip_html(item.findtext("description", ""))[:DESC_LEN]))
+    return jobs
+
+
+def scrape_authentic_jobs(f, a):
+    """Authentic Jobs — public RSS feed for tech/design roles."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(f.static(
+            f"https://authenticjobs.com/jobs/rss/?keywords={quote_plus(a.query)}",
+            headers={"User-Agent": "Mozilla/5.0"}).content)
+    except Exception:
+        return []
+    jobs = []
+    for item in root.iter("item"):
+        title = clean(item.findtext("title"))
+        if not want(a, title):
+            continue
+        company = clean(item.findtext("{http://jobs.pho.to/job}company") or "")
+        location = clean(item.findtext("{http://jobs.pho.to/job}location") or "")
+        jobs.append(Job("authentic-jobs", title, company, location,
+                        item.findtext("link", ""), clean(item.findtext("pubDate")),
+                        description=strip_html(item.findtext("description", ""))[:DESC_LEN]))
+    return jobs
+
+
+def scrape_jobs_via_rss(f, a):
+    """Aggregate small but reliable free RSS job feeds (EuropeRemotely, Remoters, Jobspresso)."""
+    import xml.etree.ElementTree as ET
+    feeds = [
+        ("europeremotely", "https://europeremotely.com/jobs.rss"),
+        ("jobspresso", "https://jobspresso.co/feed/"),
+        ("remotehabitat", "https://remotehabitat.com/jobs/rss/"),
+    ]
+    jobs = []
+    for source, url in feeds:
+        try:
+            root = ET.fromstring(f.static(url, headers={"User-Agent": "Mozilla/5.0"}).content)
+        except Exception:
+            continue
+        for item in root.iter("item"):
+            title = clean(item.findtext("title"))
+            if not want(a, title):
+                continue
+            jobs.append(Job(source, title, "", "Remote", item.findtext("link", ""),
+                            clean(item.findtext("pubDate")),
+                            description=strip_html(item.findtext("description", ""))[:DESC_LEN]))
+        time.sleep(0.3)
+    return jobs
+
+
+def scrape_workatastartup_extended(f, a):
+    """Y Combinator Work at a Startup — extended categories API."""
+    roles = ["eng", "product", "design", "data", "mobile"]
+    jobs = []
+    for role in roles:
+        d = getj(f, f"https://www.workatastartup.com/companies/jobs?role={role}&limit=100")
+        if not d:
+            continue
+        for j in (d if isinstance(d, list) else d.get("jobs", [])):
+            title = clean(j.get("title") or j.get("job_title"))
+            if not want(a, title):
+                continue
+            comp = (j.get("company") or {}).get("name", "")
+            jobs.append(Job("workatastartup", title, clean(comp),
+                            clean(j.get("remote") and "Remote" or j.get("location", "")),
+                            j.get("url") or f"https://www.workatastartup.com/jobs/{j.get('id', '')}",
+                            (j.get("created_at") or "")[:10]))
+        time.sleep(0.3)
+    return jobs
 
 
 def scrape_linkedin(f, a):
@@ -981,11 +1108,17 @@ SCRAPERS = {
     "remotive": (scrape_remotive, False), "jobicy": (scrape_jobicy, False),
     "adzuna": (scrape_adzena, False), "jooble": (scrape_jooble, False),
     "jsearch": (scrape_jsearch, True),
+    "startup.jobs": (scrape_startup_jobs, True),
+    "nodesk": (scrape_nodesk, True),
+    "authentic-jobs": (scrape_authentic_jobs, True),
+    "rss-feeds": (scrape_jobs_via_rss, True),
+    "workatastartup-ext": (scrape_workatastartup_extended, True),
 }
 # the fast, reliable group - good default when you want results without bot-check headaches
 API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
-             "themuse", "remotive", "jobicy", "adzuna", "jooble", "jsearch", "linkedin",
-             "builtin", "instahyre", "shine"]
+             "themuse", "remotive", "jobicy", "adzuna", "jooble", "jsearch",
+             "startup.jobs", "nodesk", "authentic-jobs", "rss-feeds", "workatastartup-ext",
+             "linkedin", "builtin", "instahyre", "shine"]
 
 
 # -------------------------------------------------------------------- main
