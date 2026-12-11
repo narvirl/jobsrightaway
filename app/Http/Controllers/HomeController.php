@@ -4,7 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\JobCategory;
 use App\Models\JobListing;
+use App\Models\JobProfile;
 use App\Services\JobFacets;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class HomeController extends Controller
@@ -26,6 +30,7 @@ class HomeController extends Controller
             'stats' => $facets->stats(),
             'latest' => $latest,
             'heroJobs' => $latest->take(3),
+            'pickedForYou' => $this->pickedForYou(),
             'categories' => collect($categoryCounts)
                 ->map(fn (int $total, string $value) => ['category' => JobCategory::from($value), 'total' => $total])
                 ->reject(fn (array $item) => $item['category'] === JobCategory::Other)
@@ -43,5 +48,49 @@ class HomeController extends Controller
             'companies' => $facets->topCompanies(12),
             'locations' => $facets->topLocations(8),
         ]);
+    }
+
+    /**
+     * Up to 6 jobs curated for the authenticated user's profile, or null when not applicable.
+     *
+     * @return Collection<int, JobListing>|null
+     */
+    private function pickedForYou(): ?Collection
+    {
+        $user = Auth::user();
+
+        if (! $user) {
+            return null;
+        }
+
+        /** @var JobProfile|null $profile */
+        $profile = $user->profile;
+
+        if (! $profile || empty($profile->skills)) {
+            return null;
+        }
+
+        $cacheKey = "picked_for_you.{$user->id}.".md5(implode(',', (array) $profile->skills).($profile->work_mode_preference ?? '').($profile->desired_job_type ?? ''));
+
+        $jobs = Cache::remember($cacheKey, 300, function () use ($profile) {
+            $jobs = JobListing::active()->with('skills')
+                ->forProfile($profile)
+                ->limit(6)
+                ->get();
+
+            // Fall back to skill-only match if mode/type filters left too few results.
+            if ($jobs->count() < 3) {
+                $skillNames = collect((array) ($profile->skills ?? []))->filter()->values()->all();
+                $jobs = JobListing::active()->with('skills')
+                    ->whereHas('skills', fn ($q) => $q->whereIn('name', $skillNames))
+                    ->recommended()
+                    ->limit(6)
+                    ->get();
+            }
+
+            return $jobs->isNotEmpty() ? $jobs : null;
+        });
+
+        return $jobs;
     }
 }

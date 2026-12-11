@@ -172,6 +172,30 @@ class JobListing extends Model
     }
 
     /**
+     * Jobs curated for a job-seeker profile: skill match first, then work-mode and job-type
+     * preferences, ordered by rank score and recency.
+     */
+    #[Scope]
+    protected function forProfile(Builder $query, JobProfile $profile): void
+    {
+        $skillNames = collect((array) ($profile->skills ?? []))->filter()->values()->all();
+
+        if (! empty($skillNames)) {
+            $query->whereHas('skills', fn (Builder $skill) => $skill->whereIn('name', $skillNames));
+        }
+
+        if (filled($profile->work_mode_preference) && $profile->work_mode_preference !== 'any') {
+            $query->where('work_mode', $profile->work_mode_preference);
+        }
+
+        if (filled($profile->desired_job_type) && $profile->desired_job_type !== 'any') {
+            $query->where('job_type', $profile->desired_job_type);
+        }
+
+        $query->orderByDesc('rank_score')->latest('posted_at')->latest('id');
+    }
+
+    /**
      * A short plain-text teaser for cards and meta descriptions.
      */
     public function excerpt(int $length = 180): string

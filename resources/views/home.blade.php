@@ -104,6 +104,39 @@
         <x-ad-slot placement="leaderboard" />
     </div>
 
+    {{-- Picked for you (authenticated users with a profile) --}}
+    @auth
+        @if ($pickedForYou)
+            @php
+                $authProfile = auth()->user()->profile;
+                $profileFirstName = $authProfile?->firstName();
+                $profileSkillList = collect((array) ($authProfile->skills ?? []))->filter();
+                $skillSlugs = $profileSkillList->map(fn ($s) => \Illuminate\Support\Str::slug($s))->take(3)->all();
+                $skillLabel = $profileSkillList->take(5)->implode(', ') . ($profileSkillList->count() > 5 ? ' & more' : '');
+            @endphp
+            <section class="container-page mt-16">
+                <div class="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <p class="eyebrow">Curated for you</p>
+                        <h2 class="mt-2 text-3xl font-extrabold sm:text-4xl">
+                            Picked for {{ $profileFirstName ?: 'you' }}
+                        </h2>
+                        <p class="mt-2 max-w-2xl text-ink-500">Based on your skills: {{ $skillLabel }}</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('jobs.index', ['skills' => $skillSlugs]) }}" class="text-sm font-semibold text-brand-600 hover:text-brand-700">See all matching →</a>
+                        <a href="{{ route('account.profile') }}#alerts" class="text-sm font-medium text-ink-400 hover:text-ink-700">Refine skills</a>
+                    </div>
+                </div>
+                <div class="mt-8 grid gap-4 lg:grid-cols-2">
+                    @foreach ($pickedForYou as $job)
+                        <x-job-card :job="$job" />
+                    @endforeach
+                </div>
+            </section>
+        @endif
+    @endauth
+
     {{-- Top picks for experienced professionals --}}
     <section class="container-page mt-16">
         <p class="eyebrow">Top picks for experienced professionals</p>
