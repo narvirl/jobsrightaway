@@ -72,6 +72,7 @@ class SeoController extends Controller
                 ['loc' => route('companies.index'), 'priority' => '0.7', 'changefreq' => 'daily'],
                 ['loc' => route('about'), 'priority' => '0.3', 'changefreq' => 'monthly'],
                 ['loc' => route('privacy'), 'priority' => '0.2', 'changefreq' => 'monthly'],
+                ['loc' => route('terms'), 'priority' => '0.2', 'changefreq' => 'monthly'],
             ];
 
             foreach (array_keys($facets->counts('category')) as $category) {

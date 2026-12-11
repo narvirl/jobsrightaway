@@ -71,6 +71,7 @@ Route::middleware('auth')->group(function () {
 
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
+Route::get('/terms', [PageController::class, 'terms'])->name('terms');
 
 Route::middleware('signed')->group(function () {
     Route::get('/alerts/unsubscribe/{profile}', [AlertController::class, 'confirm'])->name('alerts.unsubscribe');

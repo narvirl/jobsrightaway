@@ -199,7 +199,8 @@
                 <p class="mb-3 text-sm font-semibold text-white">Company</p>
                 <ul class="space-y-2 text-sm">
                     <li><a class="hover:text-white" href="{{ route('about') }}">About</a></li>
-                    <li><a class="hover:text-white" href="{{ route('privacy') }}">Privacy & cookies</a></li>
+                    <li><a class="hover:text-white" href="{{ route('privacy') }}">Privacy policy</a></li>
+                    <li><a class="hover:text-white" href="{{ route('terms') }}">Terms &amp; conditions</a></li>
                     <li><a class="hover:text-white" href="{{ route('companies.index') }}">Companies</a></li>
                     <li><a class="hover:text-white" href="{{ route('employer.create') }}">Post a job for free</a></li>
                     <li><a class="hover:text-white" href="{{ auth()->check() ? route('account.dashboard') : route('register') }}">{{ auth()->check() ? 'My account' : 'Create account' }}</a></li>

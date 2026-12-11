@@ -15,4 +15,9 @@ class PageController extends Controller
     {
         return view('pages.privacy');
     }
+
+    public function terms(): View
+    {
+        return view('pages.terms');
+    }
 }
