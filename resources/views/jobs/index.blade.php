@@ -1,4 +1,4 @@
-@php
+﻿@php
     use App\Enums\ExperienceLevel;
     use App\Enums\JobCategory;
     use App\Enums\JobType;
@@ -26,20 +26,24 @@
                 <p class="mt-2 text-white/60">{{ number_format($jobs->total()) }} open roles match your search</p>
 
                 <div class="mt-7 flex flex-col gap-2 rounded-3xl border border-white/10 bg-white/10 p-2 backdrop-blur-xl sm:flex-row sm:rounded-full">
-                    <label class="flex min-w-0 flex-1 items-center gap-3 rounded-full bg-white px-5 text-ink-900">
-                        <svg class="size-5 shrink-0 text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                        <span class="sr-only">Keywords</span>
-                        <input name="q" type="search" value="{{ $filters['q'] ?? '' }}" placeholder="Job title, skill or company" class="w-full min-w-0 bg-transparent py-3.5 text-sm outline-none" list="skill-suggestions">
-                    </label>
-                    <label class="flex min-w-0 items-center gap-3 rounded-full bg-white px-5 text-ink-900 sm:w-60 sm:shrink-0">
-                        <svg class="size-5 shrink-0 text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
-                        <span class="sr-only">Location</span>
-                        <input name="location" type="text" value="{{ $filters['location'] ?? '' }}" placeholder="City or “remote”" class="w-full min-w-0 bg-transparent py-3.5 text-sm outline-none" list="location-suggestions">
-                    </label>
+                    <div class="relative min-w-0 flex-1">
+                        <label class="flex min-w-0 items-center gap-3 rounded-full bg-white px-5 text-ink-900">
+                            <svg class="size-5 shrink-0 text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <span class="sr-only">Keywords</span>
+                            <input id="search-q" name="q" type="text" value="{{ $filters['q'] ?? '' }}" placeholder="Job title, skill or company" class="w-full min-w-0 bg-transparent py-3.5 text-sm outline-none" autocomplete="off">
+                        </label>
+                        <ul id="search-q-suggestions" class="absolute top-full left-0 right-0 z-50 mt-2 hidden overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-lg"></ul>
+                    </div>
+                    <div class="relative sm:w-60 sm:shrink-0">
+                        <label class="flex min-w-0 items-center gap-3 rounded-full bg-white px-5 text-ink-900">
+                            <svg class="size-5 shrink-0 text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                            <span class="sr-only">Location</span>
+                            <input id="search-location" name="location" type="text" value="{{ $filters['location'] ?? '' }}" placeholder='City or "remote"' class="w-full min-w-0 bg-transparent py-3.5 text-sm outline-none" autocomplete="off">
+                        </label>
+                        <ul id="search-location-suggestions" class="absolute top-full left-0 right-0 z-50 mt-2 hidden overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-lg"></ul>
+                    </div>
                     <button class="btn-lime px-7 py-3.5">Search</button>
                 </div>
-                <datalist id="skill-suggestions">@foreach ($skills as $skill)<option value="{{ $skill->name }}">@endforeach</datalist>
-                <datalist id="location-suggestions"><option value="Remote">@foreach ($locations as $location => $count)<option value="{{ $location }}">@endforeach</datalist>
             </div>
         </section>
 

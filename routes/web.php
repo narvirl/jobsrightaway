@@ -12,6 +12,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SavedJobController;
+use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\SeoController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 
 Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
+Route::get('/search/suggestions', [SearchSuggestionsController::class, 'query'])->name('search.suggestions')->middleware('throttle:60,1');
+Route::get('/search/locations', [SearchSuggestionsController::class, 'location'])->name('search.locations')->middleware('throttle:60,1');
 Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
 Route::get('/jobs/{job}/before-you-apply', [JobController::class, 'insights'])->name('jobs.insights');
 Route::get('/jobs/{job}/apply', [ApplyController::class, 'review'])->name('jobs.apply');

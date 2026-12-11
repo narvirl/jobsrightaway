@@ -167,3 +167,71 @@ document.querySelectorAll('[data-apply-method]').forEach((radio) => {
         });
     });
 });
+
+// Search autocomplete for job title/skill/company and location fields.
+function initSearchAutocomplete(inputId, listId, endpoint, renderItem) {
+    const input = document.getElementById(inputId);
+    const list = document.getElementById(listId);
+    if (!input || !list) return;
+
+    let timer, active = -1, items = [];
+
+    const hide = () => { list.classList.add('hidden'); active = -1; };
+    const show = () => list.classList.remove('hidden');
+
+    const render = () => {
+        list.innerHTML = items.map((item, i) => renderItem(item, i)).join('');
+        [...list.children].forEach((li, i) => {
+            li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });
+            li.addEventListener('mouseenter', () => highlight(i));
+        });
+        items.length ? show() : hide();
+    };
+
+    const highlight = (i) => {
+        active = i;
+        [...list.children].forEach((li, j) => li.classList.toggle('bg-brand-50', j === i));
+    };
+
+    const pick = (i) => {
+        input.value = typeof items[i] === 'object' ? items[i].label : items[i];
+        hide();
+        input.closest('form').requestSubmit();
+    };
+
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        if (input.value.length < 2) { hide(); return; }
+        timer = setTimeout(async () => {
+            try {
+                const res = await fetch(endpoint + encodeURIComponent(input.value));
+                items = await res.json();
+                active = -1;
+                render();
+            } catch { hide(); }
+        }, 220);
+    });
+
+    input.addEventListener('focus', () => { if (input.value.length >= 2) render(); });
+
+    input.addEventListener('keydown', (e) => {
+        if (list.classList.contains('hidden')) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); highlight(Math.min(active + 1, items.length - 1)); }
+        if (e.key === 'ArrowUp')   { e.preventDefault(); highlight(Math.max(active - 1, 0)); }
+        if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(active); }
+        if (e.key === 'Escape') hide();
+    });
+
+    document.addEventListener('click', (e) => { if (!input.contains(e.target) && !list.contains(e.target)) hide(); });
+}
+
+const liBase = 'flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm text-ink-800 hover:bg-ink-50';
+const icons = { title: '💼', company: '🏢', skill: '⚡' };
+
+initSearchAutocomplete('search-q', 'search-q-suggestions', '/search/suggestions?q=', (s) =>
+    `<li class="${liBase}"><span>${icons[s.type] ?? '🔍'}</span><span>${s.label}</span><span class="ml-auto text-xs text-ink-400 capitalize">${s.type}</span></li>`
+);
+
+initSearchAutocomplete('search-location', 'search-location-suggestions', '/search/locations?q=', (s) =>
+    `<li class="${liBase}"><span>📍</span><span>${s}</span></li>`
+);
