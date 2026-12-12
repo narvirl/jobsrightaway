@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\KeywordDatabaseEngine;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Scout\EngineManager;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +21,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $this->app->make(EngineManager::class)->extend('database', fn () => new KeywordDatabaseEngine);
     }
 }
