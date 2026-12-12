@@ -1145,6 +1145,7 @@ def main():
     ap.add_argument("--delay", type=float, default=3.0, help="avg seconds between browser requests")
     ap.add_argument("--headed", action="store_true", help="show the browser (helps with bot checks)")
     ap.add_argument("--out", default=f"jobs_{datetime.now():%Y%m%d_%H%M%S}", help="output file prefix")
+    ap.add_argument("--report", default="", help="write per-site job counts and errors to this JSON file")
     a = ap.parse_args()
 
     priority = [q.strip() for q in a.query.split(",") if q.strip()]
@@ -1169,11 +1170,14 @@ def main():
 
     f = Fetcher(headless=not a.headed, delay=(a.delay * 0.6, a.delay * 1.4))
     all_jobs = []
+    report = {}
     try:
         for site in sites:
             if site not in SCRAPERS:
                 print(f"Unknown site: {site}")
+                report[site] = {"jobs": 0, "errors": ["Unknown site"]}
                 continue
+            report[site] = {"jobs": 0, "errors": []}
             fn, bulk = SCRAPERS[site]
             print(f"Scraping {site} ...")
             for q in ([None] if bulk else a.queries):
@@ -1182,8 +1186,10 @@ def main():
                     got = fn(f, a)
                 except Exception as e:
                     print(f"  [{site}] failed: {str(e)[:120]}")
+                    report[site]["errors"].append((f"q={q}: " if q else "") + str(e)[:200])
                     got = []
                 print(f"  -> {len(got)} jobs" + (f"  (q={q})" if q else ""))
+                report[site]["jobs"] += len(got)
                 all_jobs += got
     finally:
         f.close()
@@ -1214,6 +1220,9 @@ def main():
         by_src[j.source] = by_src.get(j.source, 0) + 1
     print("\nJobs per source:", dict(sorted(by_src.items(), key=lambda x: -x[1])))
     print(f"Saved {len(unique)} unique jobs -> {a.out}.csv / {a.out}.json")
+    if a.report:
+        with open(a.report, "w", encoding="utf-8") as fh:
+            json.dump({"sites": report, "unique_jobs": len(unique)}, fh, indent=2, ensure_ascii=False)
     if not unique:
         sys.exit(2)
 

@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'external_id', 'source', 'user_id', 'title', 'slug', 'company', 'company_website', 'location', 'is_india', 'work_mode', 'job_type',
     'experience_level', 'category', 'salary', 'experience', 'description', 'apply_url',
-    'posted_at', 'last_seen_at', 'is_active', 'rank_score', 'review_status', 'review_note',
+    'posted_at', 'last_seen_at', 'is_active', 'hidden_at', 'edited_at', 'rank_score', 'review_status', 'review_note',
 ])]
 class JobListing extends Model
 {
@@ -43,6 +43,8 @@ class JobListing extends Model
             'posted_at' => 'date',
             'last_seen_at' => 'datetime',
             'is_active' => 'boolean',
+            'hidden_at' => 'datetime',
+            'edited_at' => 'datetime',
             'is_india' => 'boolean',
             'rank_score' => 'integer',
             'review_status' => ReviewStatus::class,
@@ -73,6 +75,33 @@ class JobListing extends Model
     public function clicks(): HasMany
     {
         return $this->hasMany(JobClick::class);
+    }
+
+    /**
+     * Whether an admin took this job off the site; the scraper never brings it back.
+     */
+    public function isHidden(): bool
+    {
+        return $this->hidden_at !== null;
+    }
+
+    /**
+     * Take the job off the site until an admin brings it back.
+     */
+    public function hide(): void
+    {
+        $this->update(['hidden_at' => now(), 'is_active' => false]);
+    }
+
+    /**
+     * Put a hidden job back on the site, unless it has expired in the meantime.
+     */
+    public function unhide(): void
+    {
+        $isFresh = ($this->last_seen_at === null || $this->last_seen_at->gte(now()->subDays((int) config('jobscraper.expire_after_days'))))
+            && ($this->posted_at === null || $this->posted_at->gte(now()->subDays((int) config('jobscraper.max_age_days'))->startOfDay()));
+
+        $this->update(['hidden_at' => null, 'is_active' => $isFresh]);
     }
 
     public function isDirectPost(): bool
