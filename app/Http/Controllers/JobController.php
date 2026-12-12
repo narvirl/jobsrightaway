@@ -8,6 +8,7 @@ use App\Enums\JobType;
 use App\Enums\WorkMode;
 use App\Models\JobListing;
 use App\Services\JobFacets;
+use App\Services\JobSearch;
 use App\Services\RoleInsights;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 class JobController extends Controller
 {
-    public function index(Request $request, JobFacets $facets): View
+    public function index(Request $request, JobFacets $facets, JobSearch $search): View
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -38,19 +39,9 @@ class JobController extends Controller
         ]);
 
         $sort = $filters['sort'] ?? (empty($filters['q']) ? 'recommended' : 'relevant');
-        $query = JobListing::active()->filter($filters)->with('skills');
-
-        match ($sort) {
-            'popular' => $query->orderByDesc('views')->latest('posted_at'),
-            'recommended' => $query->recommended(),
-            'relevant' => $query
-                ->orderByRaw('case when title like ? then 0 else 1 end', ['%'.($filters['q'] ?? '').'%'])
-                ->latest('posted_at'),
-            default => $query->latest('posted_at')->latest('id'),
-        };
 
         return view('jobs.index', [
-            'jobs' => $query->paginate(20)->withQueryString(),
+            'jobs' => $search->paginate($filters, $sort, 20)->withQueryString(),
             'filters' => $filters,
             'sort' => $sort,
             'seo' => $this->listingSeo($request, $filters),

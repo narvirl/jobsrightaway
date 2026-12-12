@@ -145,6 +145,7 @@ class JobImporter
     public function syncSkills(JobListing $job, string $tags = ''): void
     {
         $job->skills()->sync($this->skillIdsFor($this->classifier->skills($job->title, $tags, (string) $job->description)));
+        $job->refreshSkillNames();
     }
 
     /**
