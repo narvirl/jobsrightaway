@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\JobListing;
 use App\Models\Skill;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -115,9 +116,18 @@ class JobImporter
                 'slug' => Str::limit(Str::slug($title.' at '.$company), 90, '').'-'.substr($externalId, 0, 6),
                 'posted_at' => $this->date((string) ($row['posted'] ?? '')) ?? now()->toDateString(),
             ]);
+
+            // An admin's edits and hides win over the scraper: only note that the job is still listed.
+            if ($job->edited_at !== null) {
+                $attributes = Arr::only($attributes, ['last_seen_at', 'is_active']);
+            }
+            $attributes['is_active'] = $job->hidden_at === null;
+
             $job->fill($attributes)->save();
 
-            $this->syncSkills($job, $tags);
+            if ($job->edited_at === null) {
+                $this->syncSkills($job, $tags);
+            }
 
             return $isNew ? 'created' : 'updated';
         });

@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ScrapeRunStatus;
+use App\Filament\Pages\ScraperHealth;
+use App\Filament\Widgets\RecentScrapeRuns;
+use App\Filament\Widgets\ScraperRunStats;
+use App\Models\JobListing;
+use App\Models\ScrapeRun;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class ScraperHealthTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $outputDir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->outputDir = storage_path('framework/testing/scrapes');
+        config(['jobscraper.output_dir' => $this->outputDir]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->outputDir);
+
+        parent::tearDown();
+    }
+
+    /**
+     * Fake jobscraper.py: write the given jobs and per-site report where the command asks for them.
+     *
+     * @param  list<array<string, string>>|null  $jobs  null to write no output at all
+     * @param  array<string, array{jobs: int, errors: list<string>}>  $sites
+     */
+    private function fakeScraper(?array $jobs, array $sites, int $exitCode = 0): void
+    {
+        Process::fake(function (PendingProcess $process) use ($jobs, $sites, $exitCode) {
+            $command = (array) $process->command;
+            $option = fn (string $name): string => $command[array_search($name, $command, true) + 1];
+
+            File::put($option('--report'), json_encode(['sites' => $sites, 'unique_jobs' => count($jobs ?? [])]));
+            if ($jobs !== null) {
+                File::put($option('--out').'.json', json_encode($jobs));
+            }
+
+            return Process::result(output: 'done', errorOutput: $jobs === null ? 'Traceback: boom' : '', exitCode: $exitCode);
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function scrapedRow(string $source, int $number): array
+    {
+        return [
+            'source' => $source, 'title' => "Python Developer {$number}", 'company' => 'Acme',
+            'location' => 'Remote', 'url' => "https://{$source}.example/jobs/{$number}",
+            'posted' => now()->toDateString(), 'description' => 'Python and Django.',
+        ];
+    }
+
+    private function actingAsAdmin(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin'));
+        $this->actingAs($admin);
+    }
+
+    public function test_a_scrape_records_jobs_per_site_failures_and_import_counts(): void
+    {
+        $this->fakeScraper(
+            [$this->scrapedRow('remoteok', 1), $this->scrapedRow('remoteok', 2), $this->scrapedRow('himalayas', 3)],
+            [
+                'remoteok' => ['jobs' => 2, 'errors' => []],
+                'himalayas' => ['jobs' => 1, 'errors' => []],
+                'builtin' => ['jobs' => 0, 'errors' => ['q=python developer: HTTP 403']],
+            ],
+        );
+
+        $this->artisan('jobs:scrape')->assertSuccessful();
+
+        $run = ScrapeRun::sole();
+        $this->assertSame(ScrapeRunStatus::Succeeded, $run->status);
+        $this->assertNotNull($run->finished_at);
+        $this->assertSame(3, $run->jobs_found);
+        $this->assertSame(3, $run->created);
+        $this->assertSame(['builtin'], $run->failingSites());
+        $this->assertSame(['q=python developer: HTTP 403'], $run->sources['builtin']['errors']);
+        $this->assertSame(3, JobListing::count());
+        $this->assertSame([], File::glob($this->outputDir.'/*.report'));
+    }
+
+    public function test_a_scrape_without_output_is_recorded_as_failed(): void
+    {
+        $this->fakeScraper(null, ['remoteok' => ['jobs' => 0, 'errors' => ['timed out']]], exitCode: 2);
+
+        $this->artisan('jobs:scrape')->assertFailed();
+
+        $run = ScrapeRun::sole();
+        $this->assertSame(ScrapeRunStatus::Failed, $run->status);
+        $this->assertSame(2, $run->exit_code);
+        $this->assertStringContainsString('Traceback: boom', $run->error);
+        $this->assertSame(['remoteok'], $run->failingSites());
+    }
+
+    public function test_the_health_page_lists_jobs_per_site_of_the_last_run_with_failures_first(): void
+    {
+        $this->actingAsAdmin();
+        ScrapeRun::factory()->create(['started_at' => now()->subDays(2), 'sources' => ['oldsite' => ['jobs' => 5, 'errors' => []]]]);
+        ScrapeRun::factory()->create([
+            'started_at' => now()->subHour(),
+            'sources' => [
+                'remoteok' => ['jobs' => 120, 'errors' => []],
+                'shine' => ['jobs' => 0, 'errors' => []],
+                'builtin' => ['jobs' => 0, 'errors' => ['HTTP 403 Forbidden']],
+            ],
+        ]);
+
+        $this->get(ScraperHealth::getUrl())->assertOk();
+
+        Livewire::test(ScraperHealth::class)
+            ->assertCanSeeTableRecords(['builtin', 'shine', 'remoteok'], inOrder: true)
+            ->assertCanNotSeeTableRecords(['oldsite'])
+            ->assertSee('HTTP 403 Forbidden')
+            ->assertSee('No jobs');
+
+        Livewire::test(ScraperRunStats::class)
+            ->assertSee('2 of 3')
+            ->assertSee('builtin, shine');
+
+        $this->assertSame('2', ScraperHealth::getNavigationBadge());
+    }
+
+    public function test_recent_runs_show_why_a_run_failed(): void
+    {
+        $this->actingAsAdmin();
+        $failed = ScrapeRun::factory()->failed('Scraper produced no output (exit code 2).')->create();
+
+        Livewire::test(RecentScrapeRuns::class)
+            ->assertCanSeeTableRecords([$failed])
+            ->assertSee('Scraper produced no output');
+    }
+
+    public function test_the_health_page_works_before_the_first_run(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->get(ScraperHealth::getUrl())->assertOk()->assertSee('No scrape has run yet');
+        $this->assertNull(ScraperHealth::getNavigationBadge());
+    }
+
+    public function test_visitors_without_the_admin_role_cannot_open_the_health_page(): void
+    {
+        $this->actingAs(User::factory()->create())->get(ScraperHealth::getUrl())->assertForbidden();
+    }
+}
