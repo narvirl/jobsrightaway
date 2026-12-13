@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Laravel\Scout\Searchable;
 
 #[Fillable([
     'external_id', 'source', 'user_id', 'title', 'slug', 'company', 'company_website', 'location', 'is_india', 'work_mode', 'job_type',
@@ -27,6 +28,8 @@ class JobListing extends Model
 {
     /** @use HasFactory<JobListingFactory> */
     use HasFactory;
+
+    use Searchable;
 
     /**
      * Get the attributes that should be cast.
@@ -96,6 +99,39 @@ class JobListing extends Model
         return $this->belongsToMany(Skill::class);
     }
 
+    /**
+     * The text Scout searches: the title, the company and the skill names.
+     *
+     * With the database driver these keys are the columns that get searched, so they must stay columns.
+     *
+     * @return array{title: string, company: string, skill_names: string}
+     */
+    public function toSearchableArray(): array
+    {
+        return [
+            'title' => (string) $this->title,
+            'company' => (string) $this->company,
+            'skill_names' => (string) $this->skill_names,
+        ];
+    }
+
+    /**
+     * Only live jobs go into an external search index (the database driver ignores this).
+     */
+    public function shouldBeSearchable(): bool
+    {
+        return (bool) $this->is_active;
+    }
+
+    /**
+     * Copy the job's skill names onto the listing so they are searchable; call after changing its skills.
+     */
+    public function refreshSkillNames(): void
+    {
+        $this->skill_names = $this->skills()->orderBy('name')->pluck('name')->implode(' ') ?: null;
+        $this->save();
+    }
+
     #[Scope]
     protected function active(Builder $query): void
     {
@@ -104,23 +140,13 @@ class JobListing extends Model
 
     /**
      * Apply the public search filters (all optional) coming from the jobs page query string.
+     * The keyword search ("q") goes through Scout instead; see JobSearch.
      *
      * @param  array{q?: ?string, location?: ?string, type?: array<int, string>, mode?: array<int, string>, level?: array<int, string>, category?: ?string, india?: bool, skills?: array<int, string>, posted?: ?int, salary?: bool, company?: ?string}  $filters
      */
     #[Scope]
     protected function filter(Builder $query, array $filters): void
     {
-        if ($keywords = trim((string) ($filters['q'] ?? ''))) {
-            foreach (preg_split('/\s+/', $keywords) as $term) {
-                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
-                $query->where(function (Builder $inner) use ($like) {
-                    $inner->where('title', 'like', $like)
-                        ->orWhere('company', 'like', $like)
-                        ->orWhereHas('skills', fn (Builder $skill) => $skill->where('name', 'like', $like));
-                });
-            }
-        }
-
         if ($location = trim((string) ($filters['location'] ?? ''))) {
             $query->where(function (Builder $inner) use ($location) {
                 $inner->where('location', 'like', "%{$location}%");
