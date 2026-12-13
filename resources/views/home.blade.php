@@ -1,6 +1,7 @@
 <x-layout :canonical="route('home')">
     <x-slot:head>
-        <script type="application/ld+json">{!! json_encode([
+        @php
+        $homeSchema = json_encode([
             '@context' => 'https://schema.org',
             '@graph' => [
                 [
@@ -16,7 +17,9 @@
                 ],
                 ['@type' => 'Organization', '@id' => route('home').'#organization', 'name' => config('app.name'), 'url' => route('home')],
             ],
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        @endphp
+        <script type="application/ld+json">{!! $homeSchema !!}</script>
     </x-slot:head>
     {{-- Hero --}}
     <section class="relative overflow-hidden bg-ink-950 text-white">

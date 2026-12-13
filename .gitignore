@@ -19,6 +19,8 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/bootstrap/cache/packages.php
+/bootstrap/cache/services.php
 /vendor
 _ide_helper.php
 Homestead.json
