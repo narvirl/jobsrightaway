@@ -7,7 +7,7 @@
     $live = $client && $slotId;
 @endphp
 
-@if ($live || config('ads.show_placeholders'))
+@if ($live || (config('ads.show_placeholders') && ! app()->isProduction()))
     <aside {{ $attributes->class('ad-slot') }} aria-label="Advertisement" data-ad="{{ $placement }}">
         <span class="ad-slot-label">Advertisement</span>
         @if ($live)

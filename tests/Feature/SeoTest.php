@@ -57,6 +57,23 @@ class SeoTest extends TestCase
         $response->assertDontSee('data-ad-format="fluid"', false);
     }
 
+    public function test_production_without_slot_ids_leaves_placements_to_auto_ads(): void
+    {
+        config([
+            'ads.adsense_client' => 'ca-pub-1234567890',
+            'ads.default_slot' => null,
+            'ads.show_placeholders' => true,
+        ]);
+        $this->app['env'] = 'production';
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('adsbygoogle.js?client=ca-pub-1234567890', false)
+            ->assertDontSee('data-ad=', false)
+            ->assertDontSee('ad-slot-placeholder', false)
+            ->assertDontSee('<ins class="adsbygoogle', false);
+    }
+
     public function test_homepage_renders_no_ad_markup_without_an_adsense_client(): void
     {
         config(['ads.adsense_client' => null, 'ads.show_placeholders' => false]);
