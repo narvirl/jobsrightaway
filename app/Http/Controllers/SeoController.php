@@ -118,6 +118,56 @@ class SeoController extends Controller
         return $this->xml($xml);
     }
 
+    public function llmsText(): Response
+    {
+        $appUrl = config('app.url');
+        $appName = config('app.name');
+
+        $body = implode("\n", [
+            "# {$appName} — Fresh tech jobs, updated daily",
+            '',
+            '> One search across hundreds of company career pages and job boards. Free for job seekers and employers, always.',
+            '',
+            '## What this site does',
+            'JobsRightAway aggregates job listings from public company career pages, job boards and direct employer posts.',
+            'Listings are refreshed every day. Candidates can filter by skill, location, job type, experience level and work mode.',
+            '',
+            '## Key pages',
+            "- Homepage: {$appUrl}/",
+            "- Browse all jobs: {$appUrl}/jobs",
+            "- Remote jobs: {$appUrl}/jobs?mode[0]=remote",
+            "- Jobs in India: {$appUrl}/jobs?india=1",
+            "- Jobs posted today: {$appUrl}/jobs?posted=1",
+            "- Internships: {$appUrl}/jobs?type[0]=internship",
+            "- Hiring companies: {$appUrl}/companies",
+            "- Post a job (free for employers): {$appUrl}/post-a-job",
+            '',
+            '## Browse by category',
+            "- AI & Machine Learning: {$appUrl}/jobs?category=ai",
+            "- Software Engineering: {$appUrl}/jobs?category=engineering",
+            "- Data & Analytics: {$appUrl}/jobs?category=data",
+            "- DevOps & Cloud: {$appUrl}/jobs?category=devops",
+            "- Design: {$appUrl}/jobs?category=design",
+            "- Product: {$appUrl}/jobs?category=product",
+            "- Mobile: {$appUrl}/jobs?category=mobile",
+            "- Security: {$appUrl}/jobs?category=security",
+            "- Marketing: {$appUrl}/jobs?category=marketing",
+            "- Sales: {$appUrl}/jobs?category=sales",
+            "- Customer Support: {$appUrl}/jobs?category=support",
+            "- Management & Leadership: {$appUrl}/jobs?category=management",
+            '',
+            '## Structured data',
+            "- Sitemap index: {$appUrl}/sitemap.xml",
+            "- robots.txt: {$appUrl}/robots.txt",
+            '',
+            '## Crawling policy',
+            'AI assistants and research tools are welcome to index all public pages.',
+            'Private pages (/account, /profile, /admin) require authentication and are excluded from robots.txt.',
+        ]);
+
+        return $this->text($body."\n");
+    }
+
     private function text(string $body): Response
     {
         return response($body, 200, [

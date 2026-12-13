@@ -1,6 +1,6 @@
 @php($site = config('app.name') === 'Laravel' ? 'JobsRightAway' : config('app.name'))
-@php($domain = 'jobsrightaway.stockaction.in')
-@php($contact = 'support@jobsrightaway.stockaction.in')
+@php($domain = parse_url(config('app.url'), PHP_URL_HOST) ?: 'jobsrightaway.com')
+@php($contact = 'support@'.$domain)
 <x-layout title="Terms & Conditions" description="Read the Terms and Conditions governing your use of {{ $site }}." :canonical="route('terms')">
     <div class="container-page max-w-3xl py-16">
         <p class="eyebrow">Legal</p>

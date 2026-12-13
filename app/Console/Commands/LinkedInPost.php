@@ -110,13 +110,14 @@ class LinkedInPost extends Command
     {
         $lines = $jobs->map(fn ($j) => "✅ {$j->title} @ ".($j->company ?: 'Top Company').' → '.url("/jobs/{$j->id}"))->implode("\n");
         $tags = $this->hashtags($jobs->first());
+        $siteHost = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'jobsrightaway.com';
 
         return <<<POST
         🔥 Fresh Job Alerts — Don't Miss These!
 
         {$lines}
 
-        More jobs at 👉 jobsrightaway.stockaction.in
+        More jobs at 👉 {$siteHost}
 
         ♻️ Repost to help someone in your network
         💬 Tag a friend who's job hunting

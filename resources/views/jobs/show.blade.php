@@ -5,7 +5,8 @@
 
 <x-layout ogType="article" :canonical="route('jobs.show', $job)" :title="$job->title.' at '.$job->company" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
     <x-slot:head>
-        <script type="application/ld+json">{!! json_encode([
+        @php
+        $breadcrumbSchema = json_encode([
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
             'itemListElement' => [
@@ -13,8 +14,8 @@
                 ['@type' => 'ListItem', 'position' => 2, 'name' => $job->category->label(), 'item' => route('jobs.index', ['category' => $job->category->value])],
                 ['@type' => 'ListItem', 'position' => 3, 'name' => $job->title],
             ],
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
-        <script type="application/ld+json">{!! json_encode(array_filter([
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        $jobPostingSchema = json_encode(array_filter([
             '@context' => 'https://schema.org',
             '@type' => 'JobPosting',
             'title' => $job->title,
@@ -29,7 +30,10 @@
             'jobLocationType' => $job->work_mode === \App\Enums\WorkMode::Remote ? 'TELECOMMUTE' : null,
             'applicantLocationRequirements' => $job->work_mode === \App\Enums\WorkMode::Remote && $job->location && ! preg_match('/anywhere|worldwide|global|remote/i', $job->location) ? ['@type' => 'Country', 'name' => $job->location] : null,
             'jobLocation' => $job->location ? ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $job->location]] : null,
-        ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+        ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        @endphp
+        <script type="application/ld+json">{!! $breadcrumbSchema !!}</script>
+        <script type="application/ld+json">{!! $jobPostingSchema !!}</script>
     </x-slot:head>
 
     <div id="read-progress" class="fixed top-16 left-0 z-40 h-1 w-0 bg-gradient-to-r from-brand-500 to-lime-accent transition-[width] duration-150" aria-hidden="true"></div>

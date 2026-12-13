@@ -93,6 +93,7 @@ Route::get('/linkedin/callback', function (Request $request) {
 Route::controller(SeoController::class)->group(function () {
     Route::get('/ads.txt', 'adsTxt')->name('ads.txt');
     Route::get('/robots.txt', 'robots')->name('robots');
+    Route::get('/llms.txt', 'llmsText')->name('llms');
     Route::get('/sitemap.xml', 'index')->name('sitemap');
     Route::get('/sitemaps/pages.xml', 'pages')->name('sitemap.pages');
     Route::get('/sitemaps/jobs-{page}.xml', 'jobs')->whereNumber('page')->name('sitemap.jobs');
