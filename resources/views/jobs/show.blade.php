@@ -76,7 +76,7 @@
                     </div>
                 </div>
                 <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-ink-100 pt-6">
-                    <p class="text-sm text-ink-500">Posted {{ $job->posted_at?->diffForHumans() ?? 'recently' }} · {{ number_format($job->views) }} views</p>
+                    <p class="text-sm text-ink-500">Posted {{ $job->posted_at?->diffForHumans() ?? 'recently' }} · {{ number_format($job->views) }} {{ \Illuminate\Support\Str::plural('view', $job->views) }} · {{ number_format($job->apply_clicks) }} {{ \Illuminate\Support\Str::plural('apply click', $job->apply_clicks) }}</p>
                     <div class="flex items-center gap-3">
                         <x-save-button :job="$job" class="[&_button]:size-11 [&>a]:size-11" />
                         <a href="{{ route('jobs.insights', $job) }}" class="btn-primary px-7 py-3 text-base">Continue to apply →</a>

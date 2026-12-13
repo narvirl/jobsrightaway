@@ -50,6 +50,8 @@ class JobListing extends Model
             'edited_at' => 'datetime',
             'is_india' => 'boolean',
             'rank_score' => 'integer',
+            'views' => 'integer',
+            'apply_clicks' => 'integer',
             'review_status' => ReviewStatus::class,
         ];
     }

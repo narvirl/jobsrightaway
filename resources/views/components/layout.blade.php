@@ -209,7 +209,10 @@
             </div>
         </div>
         <div class="border-t border-white/10">
-            <p class="container-page py-6 text-xs">© {{ now()->year }} {{ $siteName }}. Listings are aggregated from public sources and belong to their respective employers.</p>
+            <div class="container-page flex flex-col gap-2 py-6 text-xs sm:flex-row sm:items-center sm:justify-between">
+                <p>© {{ now()->year }} {{ $siteName }}. Listings are aggregated from public sources and belong to their respective employers.</p>
+                <p class="shrink-0" data-visitor-count><span class="font-semibold text-white">{{ number_format($visitorCount) }}</span> {{ \Illuminate\Support\Str::plural('visitor', $visitorCount) }}</p>
+            </div>
         </div>
     </footer>
 </body>

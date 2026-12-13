@@ -10,6 +10,7 @@ use App\Models\JobListing;
 use App\Services\JobFacets;
 use App\Services\JobSearch;
 use App\Services\RoleInsights;
+use App\Services\VisitorCounter;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -56,11 +57,11 @@ class JobController extends Controller
         ]);
     }
 
-    public function show(JobListing $job): View
+    public function show(Request $request, JobListing $job, VisitorCounter $counter): View
     {
         abort_unless($job->is_active, 410, 'This job is no longer available.');
 
-        $job->increment('views');
+        $counter->countJobView($request, $job);
         $job->load('skills');
 
         return view('jobs.show', [
