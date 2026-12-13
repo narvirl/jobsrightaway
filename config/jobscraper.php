@@ -15,12 +15,13 @@ return [
     'python' => env('JOBSCRAPER_PYTHON', PHP_OS_FAMILY === 'Windows' ? 'py -3' : (function () {
         // Hostinger CloudLinux has Python 3.7+ under /opt/alt; prefer the newest available.
         foreach (['/opt/alt/python311/usr/bin/python3', '/opt/alt/python310/usr/bin/python3',
-                  '/opt/alt/python39/usr/bin/python3', '/opt/alt/python38/usr/bin/python3',
-                  '/opt/alt/python37/usr/bin/python3'] as $p) {
+            '/opt/alt/python39/usr/bin/python3', '/opt/alt/python38/usr/bin/python3',
+            '/opt/alt/python37/usr/bin/python3'] as $p) {
             if (is_executable($p)) {
                 return $p;
             }
         }
+
         return 'python3';
     })()),
 
@@ -44,7 +45,7 @@ return [
     'api_keys' => [
         'ADZUNA_APP_ID' => env('ADZUNA_APP_ID'),
         'ADZUNA_APP_KEY' => env('ADZUNA_APP_KEY'),
-        'JOOBLE_API_KEY'  => env('JOOBLE_API_KEY'),
+        'JOOBLE_API_KEY' => env('JOOBLE_API_KEY'),
         'JSEARCH_API_KEY' => env('JSEARCH_API_KEY'),
     ],
 
