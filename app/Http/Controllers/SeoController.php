@@ -17,13 +17,17 @@ class SeoController extends Controller
      */
     public function adsTxt(): Response
     {
-        $lines = ['# Authorised digital sellers for '.config('app.name')];
+        $lines = [];
 
         if ($client = config('ads.adsense_client')) {
             $lines[] = 'google.com, '.str_replace('ca-', '', $client).', DIRECT, f08c47fec0942fa0';
         }
 
         array_push($lines, ...config('ads.ads_txt_extra'));
+
+        if ($lines === []) {
+            $lines[] = '# No authorised digital sellers configured.';
+        }
 
         return $this->text(implode("\n", $lines)."\n");
     }

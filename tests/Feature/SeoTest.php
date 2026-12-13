@@ -21,6 +21,41 @@ class SeoTest extends TestCase
             ->assertSee('example.com, 99, RESELLER');
     }
 
+    public function test_ads_txt_is_exactly_the_adsense_line_by_default(): void
+    {
+        $this->assertSame('ca-pub-7926434715395641', config('ads.adsense_client'));
+
+        $response = $this->get('/ads.txt')->assertOk();
+
+        $this->assertSame("google.com, pub-7926434715395641, DIRECT, f08c47fec0942fa0\n", $response->getContent());
+    }
+
+    public function test_homepage_renders_adsense_units_when_client_and_slots_are_configured(): void
+    {
+        config([
+            'ads.adsense_client' => 'ca-pub-1234567890',
+            'ads.slots.leaderboard.id' => '1111111111',
+            'ads.slots.footer.id' => '2222222222',
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<meta name="google-adsense-account" content="ca-pub-1234567890">', false)
+            ->assertSee('adsbygoogle.js?client=ca-pub-1234567890', false)
+            ->assertSee('data-ad-slot="1111111111"', false)
+            ->assertSee('data-ad-slot="2222222222"', false);
+    }
+
+    public function test_homepage_renders_no_ad_markup_without_an_adsense_client(): void
+    {
+        config(['ads.adsense_client' => null, 'ads.show_placeholders' => false]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('adsbygoogle', false)
+            ->assertDontSee('google-adsense-account', false);
+    }
+
     public function test_robots_txt_blocks_everything_outside_production_and_points_at_the_sitemap(): void
     {
         $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /')->assertSee('Sitemap: '.route('sitemap'));

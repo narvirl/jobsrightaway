@@ -13,7 +13,9 @@ return [
     |
     */
 
-    'adsense_client' => env('ADSENSE_CLIENT'),
+    // Publisher id. Outside local, an empty or missing ADSENSE_CLIENT falls back to the
+    // site's own AdSense account, so ads.txt and the AdSense script work on every domain.
+    'adsense_client' => env('ADSENSE_CLIENT') ?: (env('APP_ENV') === 'local' ? null : 'ca-pub-7926434715395641'),
 
     'show_placeholders' => (bool) env('ADS_SHOW_PLACEHOLDERS', env('APP_ENV') === 'local'),
 
