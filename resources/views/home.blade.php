@@ -225,6 +225,7 @@
                     @endforeach
                 </ul>
             </div>
+            <x-sponsored-jobs />
             <div class="lg:sticky lg:top-24">
                 <x-ad-slot placement="sidebar" />
             </div>

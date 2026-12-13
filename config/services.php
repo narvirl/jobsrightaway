@@ -28,6 +28,18 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'jooble' => [
+        // Partner API key from https://jooble.org/affiliate/ — sponsored jobs stay hidden without it.
+        'key' => env('JOOBLE_API_KEY'),
+        // Country site the key was issued for (each country needs its own key).
+        'host' => env('JOOBLE_HOST', 'in.jooble.org'),
+        'keywords' => env('JOOBLE_DEFAULT_KEYWORDS', 'software developer'),
+        'location' => env('JOOBLE_DEFAULT_LOCATION', 'India'),
+        // Jooble allows 100 requests a day per key; stay under it.
+        'daily_limit' => (int) env('JOOBLE_DAILY_LIMIT', 90),
+        'cache_minutes' => (int) env('JOOBLE_CACHE_MINUTES', 360),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
