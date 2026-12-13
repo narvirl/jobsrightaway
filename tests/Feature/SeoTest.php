@@ -46,6 +46,34 @@ class SeoTest extends TestCase
             ->assertSee('data-ad-slot="2222222222"', false);
     }
 
+    public function test_one_default_slot_fills_every_homepage_placement(): void
+    {
+        config(['ads.adsense_client' => 'ca-pub-1234567890', 'ads.default_slot' => '3333333333']);
+        JobListing::factory()->count(9)->create(['posted_at' => now()]);
+
+        $response = $this->get('/')->assertOk();
+
+        $this->assertSame(4, substr_count($response->getContent(), 'data-ad-slot="3333333333"'));
+        $response->assertDontSee('data-ad-format="fluid"', false);
+    }
+
+    public function test_production_without_slot_ids_leaves_placements_to_auto_ads(): void
+    {
+        config([
+            'ads.adsense_client' => 'ca-pub-1234567890',
+            'ads.default_slot' => null,
+            'ads.show_placeholders' => true,
+        ]);
+        $this->app['env'] = 'production';
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('adsbygoogle.js?client=ca-pub-1234567890', false)
+            ->assertDontSee('data-ad=', false)
+            ->assertDontSee('ad-slot-placeholder', false)
+            ->assertDontSee('<ins class="adsbygoogle', false);
+    }
+
     public function test_homepage_renders_no_ad_markup_without_an_adsense_client(): void
     {
         config(['ads.adsense_client' => null, 'ads.show_placeholders' => false]);

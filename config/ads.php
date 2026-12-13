@@ -19,6 +19,10 @@ return [
 
     'show_placeholders' => (bool) env('ADS_SHOW_PLACEHOLDERS', env('APP_ENV') === 'local'),
 
+    // One display ad unit id used by every placement that has no slot id of its own,
+    // so a single ad unit in AdSense is enough to fill all placements.
+    'default_slot' => env('ADSENSE_SLOT_DEFAULT'),
+
     // Placement name => [AdSense slot id, height reserved in px (prevents layout shift)]
     'slots' => [
         'leaderboard' => ['id' => env('ADSENSE_SLOT_LEADERBOARD'), 'height' => 90],
