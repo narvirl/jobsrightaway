@@ -35,6 +35,7 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @if (config('ads.adsense_client'))
+        <meta name="google-adsense-account" content="{{ config('ads.adsense_client') }}">
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}" crossorigin="anonymous"></script>
     @endif
     {{ $head ?? '' }}
