@@ -28,7 +28,7 @@
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
                     <p class="flex gap-5 text-sm text-ink-500">
                         <span><strong class="text-ink-900">{{ number_format($job->views) }}</strong> views</span>
-                        <span><strong class="text-ink-900">{{ number_format($job->clicks_count) }}</strong> apply clicks</span>
+                        <span><strong class="text-ink-900">{{ number_format($job->apply_clicks) }}</strong> apply clicks</span>
                     </p>
                     <div class="flex gap-2">
                         @unless ($job->review_status === \App\Enums\ReviewStatus::Closed)

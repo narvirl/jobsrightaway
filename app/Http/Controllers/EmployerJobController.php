@@ -60,7 +60,7 @@ class EmployerJobController extends Controller
     public function index(Request $request): View
     {
         return view('account.jobs', [
-            'jobs' => $request->user()->jobPosts()->withCount('clicks')->latest()->paginate(15),
+            'jobs' => $request->user()->jobPosts()->latest()->paginate(15),
         ]);
     }
 

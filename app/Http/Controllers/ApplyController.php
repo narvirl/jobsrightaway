@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\JobClick;
 use App\Models\JobListing;
 use App\Models\JobProfile;
+use App\Services\VisitorCounter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -35,10 +36,16 @@ class ApplyController extends Controller
     }
 
     /**
-     * Record the click-through, then send the visitor to the employer's application page.
+     * Record the click-through (bots skipped, the public total counted once per session), then send the visitor to the employer's application page.
      */
-    public function go(Request $request, JobListing $job): RedirectResponse
+    public function go(Request $request, JobListing $job, VisitorCounter $counter): RedirectResponse
     {
+        if ($counter->isBot($request)) {
+            return redirect()->away($job->apply_url);
+        }
+
+        $counter->countApplyClick($request, $job);
+
         $profileUuid = $request->session()->get('completed_profile');
 
         JobClick::create([
