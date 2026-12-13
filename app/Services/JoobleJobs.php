@@ -41,9 +41,8 @@ class JoobleJobs
 
             $jobs = $this->fetch($keywords, $location);
 
-            if ($jobs !== null) {
-                Cache::put($cacheKey, $jobs, now()->addMinutes(config('services.jooble.cache_minutes')));
-            }
+            // On failure, cache an empty result briefly so a Jooble outage doesn't slow every page.
+            Cache::put($cacheKey, $jobs ?? [], $jobs === null ? now()->addMinutes(10) : now()->addMinutes(config('services.jooble.cache_minutes')));
         }
 
         return array_slice($jobs ?? [], 0, $limit);
@@ -94,7 +93,7 @@ class JoobleJobs
                 ->values()
                 ->all();
         } catch (Throwable $exception) {
-            Log::warning('Jooble API request failed', ['error' => $exception->getMessage()]);
+            Log::warning('Jooble API request failed', ['error' => str_replace((string) config('services.jooble.key'), '***', $exception->getMessage())]);
 
             return null;
         }

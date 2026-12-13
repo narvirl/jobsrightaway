@@ -68,6 +68,9 @@ class JoobleJobsTest extends TestCase
 
         $this->get('/')->assertOk()->assertDontSee('via Jooble');
 
+        $this->get('/')->assertOk();
+        Http::assertSentCount(1);
+
         config(['services.jooble.key' => null]);
         $this->assertSame([], app(JoobleJobs::class)->search());
         Http::assertSentCount(1);
