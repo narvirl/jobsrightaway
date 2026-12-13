@@ -211,6 +211,7 @@
             {{-- Right rail --}}
             <aside class="hidden space-y-6 lg:col-span-3 lg:block">
                 <div class="lg:sticky lg:top-24 space-y-6">
+                    <x-sponsored-jobs :keywords="$filters['q'] ?? null" :location="$filters['location'] ?? null" />
                     <x-ad-slot placement="sidebar" />
                     <div class="rounded-card bg-ink-900 p-6 text-white">
                         <p class="font-display text-lg font-bold">Never miss a match</p>
