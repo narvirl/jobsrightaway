@@ -2,12 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\ScrapeRunStatus;
+use App\Models\ScrapeRun;
+use App\Services\JobFacets;
+use App\Services\JobImporter;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
+use Throwable;
 
 #[Signature('jobs:scrape
     {--sites= : Comma separated scraper sites (defaults to config/jobscraper.php)}
@@ -18,11 +24,14 @@ use Illuminate\Support\Facades\Process;
 #[Description('Run jobscraper.py and import the results')]
 class ScrapeJobs extends Command
 {
-    public function handle(): int
+    public function handle(JobImporter $importer, JobFacets $facets): int
     {
+        $run = ScrapeRun::create(['status' => ScrapeRunStatus::Running, 'started_at' => now()]);
+
         $outputDir = config('jobscraper.output_dir');
         File::ensureDirectoryExists($outputDir);
         $outPrefix = $outputDir.DIRECTORY_SEPARATOR.'jobs_'.now()->format('Ymd_His');
+        $reportFile = $outPrefix.'.report';
 
         $queries = $this->option('queries') ?? config('jobscraper.queries');
         $location = $this->option('location') ?? config('jobscraper.location');
@@ -34,23 +43,37 @@ class ScrapeJobs extends Command
             '--sites', $this->option('sites') ?? config('jobscraper.sites'),
             '--pages', (string) ($this->option('pages') ?? config('jobscraper.pages')),
             '--out', $outPrefix,
+            '--report', $reportFile,
             ...($location ? ['-l', $location] : []),
         ];
 
         $this->info('Running scraper: '.implode(' ', $command));
 
-        $result = Process::timeout(config('jobscraper.timeout_seconds'))
-            ->env([
-                'PYTHONIOENCODING' => 'utf-8',
-                'PYTHONUNBUFFERED' => '1',
-                ...array_filter(config('jobscraper.api_keys'), fn (?string $key) => filled($key)),
-            ])
-            ->path(base_path())
-            ->run($command, fn (string $type, string $output) => $this->output->write($output));
+        try {
+            $result = Process::timeout(config('jobscraper.timeout_seconds'))
+                ->env([
+                    'PYTHONIOENCODING' => 'utf-8',
+                    'PYTHONUNBUFFERED' => '1',
+                    ...array_filter(config('jobscraper.api_keys'), fn (?string $key) => filled($key)),
+                ])
+                ->path(base_path())
+                ->run($command, fn (string $type, string $output) => $this->output->write($output));
+        } catch (Throwable $e) {
+            $this->finishRun($run, ScrapeRunStatus::Failed, ['sources' => $this->readReport($reportFile)['sites'], 'error' => $e->getMessage()]);
+            $this->error('Scraper did not finish: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $report = $this->readReport($reportFile);
+        $run->fill(['exit_code' => $result->exitCode(), 'sources' => $report['sites'], 'jobs_found' => $report['unique_jobs'] ?? 0]);
 
         if (! is_file($outPrefix.'.json')) {
             Log::error('Job scraper produced no output', ['exit' => $result->exitCode(), 'error' => $result->errorOutput()]);
             $this->error('Scraper produced no output (exit code '.$result->exitCode().').');
+            $this->finishRun($run, ScrapeRunStatus::Failed, [
+                'error' => trim('Scraper produced no output (exit code '.$result->exitCode().'). '.Str::limit(trim($result->errorOutput()), 2000)),
+            ]);
 
             return self::FAILURE;
         }
@@ -58,10 +81,60 @@ class ScrapeJobs extends Command
         $this->pruneOldFiles($outputDir);
 
         if ($this->option('no-import')) {
+            $this->finishRun($run, ScrapeRunStatus::Succeeded);
+
             return self::SUCCESS;
         }
 
-        return $this->call('jobs:import', ['file' => $outPrefix.'.json']);
+        $this->info("Importing {$outPrefix}.json");
+
+        try {
+            $stats = $importer->importFile($outPrefix.'.json');
+        } catch (Throwable $e) {
+            report($e);
+            $this->finishRun($run, ScrapeRunStatus::Failed, ['error' => 'Import failed: '.$e->getMessage()]);
+            $this->error('Import failed: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $facets->flush();
+        $this->table(['Created', 'Updated', 'Skipped', 'Expired'], [array_values($stats)]);
+
+        $this->finishRun($run, ScrapeRunStatus::Succeeded, [
+            ...$stats,
+            'jobs_found' => $report['unique_jobs'] ?? $stats['created'] + $stats['updated'] + $stats['skipped'],
+        ]);
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function finishRun(ScrapeRun $run, ScrapeRunStatus $status, array $attributes = []): void
+    {
+        $run->fill([...$attributes, 'status' => $status, 'finished_at' => now()])->save();
+    }
+
+    /**
+     * Read and remove the per-site report jobscraper.py writes next to its output.
+     *
+     * @return array{sites: ?array<string, array{jobs: int, errors: list<string>}>, unique_jobs: ?int}
+     */
+    private function readReport(string $path): array
+    {
+        if (! is_file($path)) {
+            return ['sites' => null, 'unique_jobs' => null];
+        }
+
+        $report = json_decode((string) file_get_contents($path), true);
+        File::delete($path);
+
+        return [
+            'sites' => is_array($report['sites'] ?? null) ? $report['sites'] : null,
+            'unique_jobs' => isset($report['unique_jobs']) ? (int) $report['unique_jobs'] : null,
+        ];
     }
 
     private function pruneOldFiles(string $outputDir): void
