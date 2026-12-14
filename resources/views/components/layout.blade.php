@@ -4,11 +4,53 @@
     'canonical' => null,
     'robots' => 'index, follow, max-image-preview:large, max-snippet:-1',
     'ogType' => 'website',
+    'image' => null,
+    'imageAlt' => null,
 ])
 
 @php
-    $siteName = config('app.name') === 'Laravel' ? 'JobsRightAway' : config('app.name');
-    $fullTitle = $title ? "{$title} · {$siteName}" : "{$siteName} — Fresh tech jobs, updated daily";
+    $siteName = config('seo.name');
+    $suffix = " · {$siteName}";
+    $fullTitle = match (true) {
+        ! $title => "{$siteName} — ".config('seo.tagline'),
+        mb_strlen($title.$suffix) <= 60 => $title.$suffix,
+        default => rtrim(mb_substr($title, 0, 59 - mb_strlen($suffix))).'…'.$suffix,
+    };
+    $metaDescription = \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($description))), 154, '…');
+    $canonicalUrl = $canonical ?? url()->current();
+    $shareImage = $image ?? asset(config('seo.og_image'));
+    $shareImageAlt = $imageAlt ?? "{$siteName}: ".config('seo.tagline');
+    $siteSchema = json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            array_filter([
+                '@type' => 'Organization',
+                '@id' => route('home').'#organization',
+                'name' => $siteName,
+                'alternateName' => config('seo.alternate_name'),
+                'url' => route('home'),
+                'logo' => ['@type' => 'ImageObject', 'url' => asset(config('seo.logo')), 'width' => 512, 'height' => 512],
+                'description' => 'Job search site that collects tech and professional job openings from company career pages and job boards every day. Free for job seekers and employers.',
+                'areaServed' => 'Worldwide',
+                'sameAs' => config('seo.same_as') ?: null,
+                'email' => config('seo.contact_email'),
+            ]),
+            [
+                '@type' => 'WebSite',
+                '@id' => route('home').'#website',
+                'url' => route('home'),
+                'name' => $siteName,
+                'alternateName' => config('seo.alternate_name'),
+                'inLanguage' => 'en',
+                'publisher' => ['@id' => route('home').'#organization'],
+                'potentialAction' => [
+                    '@type' => 'SearchAction',
+                    'target' => ['@type' => 'EntryPoint', 'urlTemplate' => route('jobs.index').'?q={search_term_string}'],
+                    'query-input' => 'required name=search_term_string',
+                ],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
 @endphp
 
 <!DOCTYPE html>
@@ -17,21 +59,30 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $fullTitle }}</title>
-    <meta name="description" content="{{ \Illuminate\Support\Str::limit($description, 158) }}">
+    <meta name="description" content="{{ $metaDescription }}">
     <meta name="robots" content="{{ $robots }}">
-    <link rel="canonical" href="{{ $canonical ?? url()->current() }}">
+    <link rel="canonical" href="{{ $canonicalUrl }}">
     <meta property="og:site_name" content="{{ $siteName }}">
     <meta property="og:type" content="{{ $ogType }}">
-    <meta property="og:url" content="{{ $canonical ?? url()->current() }}">
+    <meta property="og:url" content="{{ $canonicalUrl }}">
     <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) }}">
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="{{ $fullTitle }}">
-    <meta name="twitter:description" content="{{ \Illuminate\Support\Str::limit($description, 158) }}">
-    <link rel="sitemap" type="application/xml" href="{{ route('sitemap') }}">
     <meta property="og:title" content="{{ $fullTitle }}">
-    <meta property="og:description" content="{{ \Illuminate\Support\Str::limit($description, 158) }}">
+    <meta property="og:description" content="{{ $metaDescription }}">
+    <meta property="og:image" content="{{ $shareImage }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ $shareImageAlt }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $fullTitle }}">
+    <meta name="twitter:description" content="{{ $metaDescription }}">
+    <meta name="twitter:image" content="{{ $shareImage }}">
+    <meta name="twitter:image:alt" content="{{ $shareImageAlt }}">
+    <link rel="sitemap" type="application/xml" href="{{ route('sitemap') }}">
+    <link rel="alternate" type="text/plain" title="llms.txt" href="{{ route('llms') }}">
     <meta name="theme-color" content="#ffffff">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230d1226'/><circle cx='22' cy='10' r='4' fill='%23c8f560'/><path d='M9 21c2 3 8 3 10-1' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+    <link rel="apple-touch-icon" href="{{ asset(config('seo.logo')) }}">
+    <script type="application/ld+json">{!! $siteSchema !!}</script>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @if (config('ads.adsense_client'))
@@ -182,7 +233,7 @@
     </div>
 
     <footer class="mt-8 bg-ink-950 text-white/60">
-        <div class="container-page grid gap-10 py-14 md:grid-cols-4">
+        <div class="container-page grid gap-10 py-14 md:grid-cols-5">
             <div class="md:col-span-2">
                 <p class="font-display text-2xl font-extrabold text-white">jobs<span class="text-lime-accent">right</span>away</p>
                 <p class="mt-3 max-w-sm text-sm leading-6">Fresh roles from hundreds of company career pages, job boards and employers who post here directly, refreshed every day. Free for job seekers and employers, always.</p>
@@ -194,6 +245,15 @@
                     <li><a class="hover:text-white" href="{{ route('jobs.index', ['mode' => ['remote']]) }}">Remote jobs</a></li>
                     <li><a class="hover:text-white" href="{{ route('jobs.index', ['india' => 1]) }}">Jobs in India</a></li>
                     <li><a class="hover:text-white" href="{{ route('jobs.index', ['posted' => 1]) }}">Posted today</a></li>
+                </ul>
+            </div>
+            <div>
+                <p class="mb-3 text-sm font-semibold text-white">Help &amp; guides</p>
+                <ul class="space-y-2 text-sm">
+                    @foreach (app(\App\Services\HelpCenter::class)->all() as $helpArticle)
+                        <li><a class="hover:text-white" href="{{ route('help.show', $helpArticle['slug']) }}">{{ $helpArticle['title'] }}</a></li>
+                    @endforeach
+                    <li><a class="hover:text-white" href="{{ route('help.index') }}">All help articles</a></li>
                 </ul>
             </div>
             <div>

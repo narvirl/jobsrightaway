@@ -1,4 +1,4 @@
-<x-layout title="About">
+<x-layout title="About us" description="JobsRightAway collects fresh tech jobs from company career pages and job boards every day and makes them searchable by skill, location and job type. Free for everyone." :canonical="route('about')">
     <section class="relative overflow-hidden bg-ink-950 py-20 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="container-page relative max-w-3xl">
@@ -12,5 +12,6 @@
             <div class="card p-6"><p class="text-3xl">{{ $icon }}</p><p class="mt-3 font-display text-lg font-bold">{{ $title }}</p><p class="mt-2 text-sm text-ink-600">{{ $text }}</p></div>
         @endforeach
     </div>
+    <p class="container-page mt-10 max-w-5xl text-sm text-ink-600">Questions about how it works? Read our <a href="{{ route('help.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">help guides</a>, or <a href="{{ route('jobs.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">browse the latest tech jobs</a>.</p>
     <div class="container-page mt-10 max-w-5xl"><x-ad-slot placement="leaderboard" /></div>
 </x-layout>

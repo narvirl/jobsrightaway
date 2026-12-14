@@ -1,26 +1,4 @@
-<x-layout :canonical="route('home')">
-    <x-slot:head>
-        @php
-        $homeSchema = json_encode([
-            '@context' => 'https://schema.org',
-            '@graph' => [
-                [
-                    '@type' => 'WebSite',
-                    '@id' => route('home').'#website',
-                    'url' => route('home'),
-                    'name' => config('app.name'),
-                    'potentialAction' => [
-                        '@type' => 'SearchAction',
-                        'target' => ['@type' => 'EntryPoint', 'urlTemplate' => route('jobs.index').'?q={search_term_string}'],
-                        'query-input' => 'required name=search_term_string',
-                    ],
-                ],
-                ['@type' => 'Organization', '@id' => route('home').'#organization', 'name' => config('app.name'), 'url' => route('home')],
-            ],
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
-        @endphp
-        <script type="application/ld+json">{!! $homeSchema !!}</script>
-    </x-slot:head>
+<x-layout :canonical="route('home')" title="Tech jobs in India and remote, updated daily" description="Search fresh tech jobs in India and remote roles worldwide from hundreds of company career pages, updated daily. Free job alerts, no fees for job seekers.">
     {{-- Hero --}}
     <section class="relative overflow-hidden bg-ink-950 text-white">
         <div class="bg-grid absolute inset-0"></div>
@@ -34,10 +12,10 @@
                     {{ number_format($stats['jobs']) }} live jobs · refreshed daily
                 </p>
                 <h1 class="mt-6 text-5xl leading-[1.02] font-extrabold sm:text-6xl lg:text-7xl">
-                    Find work that feels <span class="text-gradient">right away.</span>
+                    Find tech jobs that feel <span class="text-gradient">right away.</span>
                 </h1>
                 <p class="mt-6 max-w-xl text-lg leading-8 text-white/65">
-                    One search across hundreds of company career pages and job boards. Filter by skill, location and job type, and land on the roles that fit you.
+                    One search for tech jobs in India and remote roles worldwide, across hundreds of company career pages and job boards. Filter by skill, location and job type, and land on the roles that fit you.
                 </p>
 
                 <form action="{{ route('jobs.index') }}" method="GET" role="search" class="mt-9 flex flex-col gap-2 rounded-3xl border border-white/10 bg-white/10 p-2 shadow-2xl backdrop-blur-xl sm:flex-row sm:rounded-full">

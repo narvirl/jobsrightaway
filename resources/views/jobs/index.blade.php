@@ -7,22 +7,36 @@
     $selected = fn (string $key) => (array) ($filters[$key] ?? []);
     $heading = collect([
         $filters['q'] ?? null,
+        count($selected('skills')) === 1 ? (\App\Models\Skill::where('slug', $selected('skills')[0])->value('name') ?? \Illuminate\Support\Str::headline($selected('skills')[0])) : null,
         isset($filters['category']) ? JobCategory::from($filters['category'])->label() : null,
+        count($selected('mode')) === 1 ? WorkMode::from($selected('mode')[0])->label() : null,
+        count($selected('type')) === 1 ? JobType::from($selected('type')[0])->label() : null,
         ! empty($filters['india']) ? 'India' : null,
         $filters['company'] ?? null,
     ])->filter()->implode(' · ') ?: 'All jobs';
+    $headingText = match ($heading) {
+        'All jobs' => 'Latest tech jobs',
+        'India' => 'Tech jobs in India',
+        default => $heading.' jobs',
+    };
+    $descriptionSubject = match ($heading) {
+        'All jobs' => 'tech jobs in India and remote',
+        'India' => 'tech jobs in India',
+        default => $headingText,
+    };
+    $pageTitle = $heading === 'All jobs' ? 'Latest tech jobs in India and remote' : $headingText;
     $activeCount = collect(['location', 'type', 'mode', 'level', 'category', 'skills', 'posted', 'salary', 'india', 'company'])
         ->sum(fn ($key) => count(array_filter((array) ($filters[$key] ?? []))));
 @endphp
 
-<x-layout :canonical="$seo['canonical']" :robots="$seo['robots']" :title="$heading === 'All jobs' ? 'Search jobs' : $heading.' jobs'" :description="'Browse '.number_format($jobs->total()).' '.strtolower($heading).' jobs. Filter by location, job type, work mode, experience and skills.'">
+<x-layout :canonical="$seo['canonical']" :robots="$seo['robots']" :title="$pageTitle" :description="'Browse '.number_format($jobs->total()).' '.$descriptionSubject.', refreshed daily. Filter by location, job type, work mode, experience and skills.'">
     <form id="job-filters" action="{{ route('jobs.index') }}" method="GET" data-autosubmit>
         {{-- Search band --}}
         <section class="relative overflow-hidden bg-ink-950 pt-10 pb-20 text-white">
             <div class="bg-grid absolute inset-0"></div>
             <div class="absolute -top-32 right-0 size-96 rounded-full bg-brand-600/40 blur-[110px]"></div>
             <div class="container-page relative">
-                <h1 class="text-4xl font-extrabold sm:text-5xl">{{ $heading }}</h1>
+                <h1 class="text-4xl font-extrabold sm:text-5xl">{{ $headingText }}</h1>
                 <p class="mt-2 text-white/60">{{ number_format($jobs->total()) }} open roles match your search</p>
 
                 <div class="mt-7 flex flex-col gap-2 rounded-3xl border border-white/10 bg-white/10 p-2 backdrop-blur-xl sm:flex-row sm:rounded-full">

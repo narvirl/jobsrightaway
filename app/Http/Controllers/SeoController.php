@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\JobCategory;
 use App\Models\JobListing;
+use App\Services\HelpCenter;
 use App\Services\JobFacets;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class SeoController extends Controller
 {
@@ -32,18 +36,63 @@ class SeoController extends Controller
         return $this->text(implode("\n", $lines)."\n");
     }
 
+    /**
+     * Crawlers that are named so it is explicit they are welcome: search engines and the AI
+     * assistants that cite pages in answers. They share the same rules as every other bot.
+     */
+    private const WELCOME_CRAWLERS = [
+        'Googlebot', 'Bingbot', 'OAI-SearchBot', 'OAISearchBot', 'ChatGPT-User', 'GPTBot',
+        'PerplexityBot', 'Perplexity-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'Google-Extended', 'Applebot',
+    ];
+
     public function robots(): Response
     {
-        $rules = app()->isProduction()
-            ? ['Allow: /', 'Disallow: /profile/', 'Disallow: /alerts/', 'Disallow: /account', 'Disallow: /admin', 'Disallow: /jobs/*/go', 'Disallow: /jobs/*/apply', 'Disallow: /*?*page=', 'Disallow: /*?*sort=']
-            : ['Disallow: /'];
+        if (! app()->isProduction()) {
+            return $this->text(implode("\n", ['User-agent: *', 'Disallow: /', '', 'Sitemap: '.route('sitemap')])."\n");
+        }
 
-        return $this->text(implode("\n", [
+        $rules = [
+            'Allow: /',
+            // Accounts, sign-in and personal pages.
+            'Disallow: /admin',
+            'Disallow: /account',
+            'Disallow: /login',
+            'Disallow: /register',
+            'Disallow: /logout',
+            'Disallow: /forgot-password',
+            'Disallow: /reset-password',
+            'Disallow: /profile/',
+            'Disallow: /alerts/',
+            'Disallow: /linkedin/',
+            // Apply hand-offs to employer sites.
+            'Disallow: /jobs/*/go',
+            'Disallow: /jobs/*/apply',
+            // Search results, autocomplete endpoints and endless filter combinations.
+            'Disallow: /search/',
+            'Disallow: /*?q=',
+            'Disallow: /*&q=',
+            'Disallow: /*?*page=',
+            'Disallow: /*?*sort=',
+            'Disallow: /*?*location=',
+        ];
+
+        $lines = [
+            ...array_map(fn (string $agent) => "User-agent: {$agent}", self::WELCOME_CRAWLERS),
             'User-agent: *',
             ...$rules,
             '',
             'Sitemap: '.route('sitemap'),
-        ])."\n");
+        ];
+
+        return $this->text(implode("\n", $lines)."\n");
+    }
+
+    /**
+     * IndexNow ownership file: the key, served at /{key}.txt.
+     */
+    public function indexNowKey(): Response
+    {
+        return $this->text((string) config('seo.indexnow.key'));
     }
 
     /**
@@ -66,27 +115,37 @@ class SeoController extends Controller
         return $this->xml($xml);
     }
 
-    public function pages(JobFacets $facets): Response
+    public function pages(JobFacets $facets, HelpCenter $helpCenter): Response
     {
-        $xml = Cache::remember('sitemap.pages', 3600, function () use ($facets) {
+        $xml = Cache::remember('sitemap.pages', 3600, function () use ($facets, $helpCenter) {
+            $jobsChanged = $this->latestJobChange();
+            $pageChanged = fn (string $route) => Carbon::parse(config("seo.pages_updated.{$route}"))->toAtomString();
+
             $urls = [
-                ['loc' => route('home'), 'priority' => '1.0', 'changefreq' => 'daily'],
-                ['loc' => route('jobs.index'), 'priority' => '0.9', 'changefreq' => 'hourly'],
-                ['loc' => route('jobs.index', ['mode' => ['remote']]), 'priority' => '0.8', 'changefreq' => 'daily'],
-                ['loc' => route('companies.index'), 'priority' => '0.7', 'changefreq' => 'daily'],
-                ['loc' => route('about'), 'priority' => '0.3', 'changefreq' => 'monthly'],
-                ['loc' => route('privacy'), 'priority' => '0.2', 'changefreq' => 'monthly'],
-                ['loc' => route('terms'), 'priority' => '0.2', 'changefreq' => 'monthly'],
+                ['loc' => route('home'), 'lastmod' => $jobsChanged, 'priority' => '1.0', 'changefreq' => 'daily'],
+                ['loc' => route('jobs.index'), 'lastmod' => $jobsChanged, 'priority' => '0.9', 'changefreq' => 'hourly'],
+                ['loc' => route('jobs.index', ['mode' => ['remote']]), 'lastmod' => $jobsChanged, 'priority' => '0.8', 'changefreq' => 'daily'],
+                ['loc' => route('jobs.index', ['india' => 1]), 'lastmod' => $jobsChanged, 'priority' => '0.8', 'changefreq' => 'daily'],
+                ['loc' => route('companies.index'), 'lastmod' => $jobsChanged, 'priority' => '0.7', 'changefreq' => 'daily'],
+                ['loc' => route('employer.create'), 'lastmod' => $pageChanged('employer.create'), 'priority' => '0.5', 'changefreq' => 'monthly'],
+                ['loc' => route('help.index'), 'lastmod' => $helpCenter->lastUpdated()->toAtomString(), 'priority' => '0.6', 'changefreq' => 'monthly'],
+                ['loc' => route('about'), 'lastmod' => $pageChanged('about'), 'priority' => '0.3', 'changefreq' => 'monthly'],
+                ['loc' => route('privacy'), 'lastmod' => $pageChanged('privacy'), 'priority' => '0.2', 'changefreq' => 'monthly'],
+                ['loc' => route('terms'), 'lastmod' => $pageChanged('terms'), 'priority' => '0.2', 'changefreq' => 'monthly'],
             ];
+
+            foreach ($helpCenter->all() as $article) {
+                $urls[] = ['loc' => route('help.show', $article['slug']), 'lastmod' => Carbon::parse($article['updated'])->toAtomString(), 'priority' => '0.6', 'changefreq' => 'monthly'];
+            }
 
             foreach (array_keys($facets->counts('category')) as $category) {
                 if ($category !== JobCategory::Other->value) {
-                    $urls[] = ['loc' => route('jobs.index', ['category' => $category]), 'priority' => '0.8', 'changefreq' => 'daily'];
+                    $urls[] = ['loc' => route('jobs.index', ['category' => $category]), 'lastmod' => $this->latestJobChange(fn ($query) => $query->where('category', $category)), 'priority' => '0.8', 'changefreq' => 'daily'];
                 }
             }
 
             foreach ($facets->topSkills(30) as $skill) {
-                $urls[] = ['loc' => route('jobs.index', ['skills' => [$skill->slug]]), 'priority' => '0.7', 'changefreq' => 'daily'];
+                $urls[] = ['loc' => route('jobs.index', ['skills' => [$skill->slug]]), 'lastmod' => $jobsChanged, 'priority' => '0.7', 'changefreq' => 'daily'];
             }
 
             return view('sitemap.urls', ['urls' => $urls])->render();
@@ -118,54 +177,60 @@ class SeoController extends Controller
         return $this->xml($xml);
     }
 
-    public function llmsText(): Response
+    /**
+     * A short, link-first summary of the site for AI assistants (https://llmstxt.org).
+     * Built on each request from the same routes and help articles as the site, so it never drifts.
+     */
+    public function llmsText(HelpCenter $helpCenter): Response
     {
-        $appUrl = config('app.url');
-        $appName = config('app.name');
+        $name = config('seo.name');
+        $link = fn (string $label, string $url, string $note) => "- [{$label}]({$url}): {$note}";
 
-        $body = implode("\n", [
-            "# {$appName} — Fresh tech jobs, updated daily",
+        $lines = [
+            "# {$name}",
             '',
-            '> One search across hundreds of company career pages and job boards. Free for job seekers and employers, always.',
-            '',
-            '## What this site does',
-            'JobsRightAway aggregates job listings from public company career pages, job boards and direct employer posts.',
-            'Listings are refreshed every day. Candidates can filter by skill, location, job type, experience level and work mode.',
+            "> {$name} (also written Jobs Right Away) is a free job search website. It collects tech and professional job openings from company career pages, applicant tracking systems and public job boards every day, and makes them searchable by skill, location, job type, work mode and experience level. It focuses on remote roles and jobs in India. Job seekers apply on the employer's own site; employers can post jobs for free after a quick review.",
             '',
             '## Key pages',
-            "- Homepage: {$appUrl}/",
-            "- Browse all jobs: {$appUrl}/jobs",
-            "- Remote jobs: {$appUrl}/jobs?mode[0]=remote",
-            "- Jobs in India: {$appUrl}/jobs?india=1",
-            "- Jobs posted today: {$appUrl}/jobs?posted=1",
-            "- Internships: {$appUrl}/jobs?type[0]=internship",
-            "- Hiring companies: {$appUrl}/companies",
-            "- Post a job (free for employers): {$appUrl}/post-a-job",
+            $link('Home', route('home'), 'latest and recommended jobs, top skills, companies and locations'),
+            $link('All jobs', route('jobs.index'), 'search and filter every live job'),
+            $link('Remote jobs', route('jobs.index', ['mode' => ['remote']]), 'remote roles, many open worldwide'),
+            $link('Jobs in India', route('jobs.index', ['india' => 1]), 'roles based in Indian cities'),
+            $link('Jobs posted today', route('jobs.index', ['posted' => 1]), 'only the newest listings'),
+            $link('Internships', route('jobs.index', ['type' => ['internship']]), 'internship roles'),
+            $link('Companies hiring', route('companies.index'), 'employers with open roles'),
+            $link('Job alerts', route('profile.step', 1), 'free daily or weekly emails matched to your skills'),
+            $link('Post a job', route('employer.create'), 'free job posting for employers'),
+            $link('About', route('about'), 'what the site does and how listings are collected'),
             '',
-            '## Browse by category',
-            "- AI & Machine Learning: {$appUrl}/jobs?category=ai",
-            "- Software Engineering: {$appUrl}/jobs?category=engineering",
-            "- Data & Analytics: {$appUrl}/jobs?category=data",
-            "- DevOps & Cloud: {$appUrl}/jobs?category=devops",
-            "- Design: {$appUrl}/jobs?category=design",
-            "- Product: {$appUrl}/jobs?category=product",
-            "- Mobile: {$appUrl}/jobs?category=mobile",
-            "- Security: {$appUrl}/jobs?category=security",
-            "- Marketing: {$appUrl}/jobs?category=marketing",
-            "- Sales: {$appUrl}/jobs?category=sales",
-            "- Customer Support: {$appUrl}/jobs?category=support",
-            "- Management & Leadership: {$appUrl}/jobs?category=management",
+            '## Help articles',
+            ...array_map(fn (array $article) => $link($article['question'], route('help.show', $article['slug']), Str::limit($article['description'], 140)), array_values($helpCenter->all())),
             '',
-            '## Structured data',
-            "- Sitemap index: {$appUrl}/sitemap.xml",
-            "- robots.txt: {$appUrl}/robots.txt",
+            '## Jobs by category',
+            ...collect(JobCategory::cases())
+                ->reject(fn (JobCategory $category) => $category === JobCategory::Other)
+                ->map(fn (JobCategory $category) => $link($category->label().' jobs', route('jobs.index', ['category' => $category->value]), 'live '.strtolower($category->label()).' openings'))
+                ->all(),
             '',
-            '## Crawling policy',
-            'AI assistants and research tools are welcome to index all public pages.',
-            'Private pages (/account, /profile, /admin) require authentication and are excluded from robots.txt.',
-        ]);
+            '## Optional',
+            $link('Sitemap', route('sitemap'), 'every public page and live job URL'),
+            $link('Privacy policy', route('privacy'), 'what personal data is stored and why'),
+            $link('Terms', route('terms'), 'terms of use'),
+        ];
 
-        return $this->text($body."\n");
+        return $this->text(implode("\n", $lines)."\n");
+    }
+
+    /**
+     * Most recent change to any live job (optionally narrowed), as an ISO 8601 date.
+     *
+     * @param  (callable(Builder<JobListing>): mixed)|null  $scope
+     */
+    private function latestJobChange(?callable $scope = null): string
+    {
+        $latest = JobListing::active()->when($scope, $scope)->max('updated_at');
+
+        return $latest ? Carbon::parse($latest)->toAtomString() : now()->toAtomString();
     }
 
     private function text(string $body): Response
