@@ -15,7 +15,6 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SavedJobController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\SeoController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -80,18 +79,6 @@ Route::middleware('signed')->group(function () {
     Route::get('/alerts/unsubscribe/{profile}', [AlertController::class, 'confirm'])->name('alerts.unsubscribe');
     Route::post('/alerts/unsubscribe/{profile}', [AlertController::class, 'unsubscribe'])->middleware('throttle:30,1');
 });
-
-// LinkedIn OAuth callback — one-time use to capture auth code
-Route::get('/linkedin/callback', function (Request $request) {
-    if ($request->has('error')) {
-        return 'LinkedIn error: '.e($request->get('error_description', 'unknown'));
-    }
-    $code = e($request->get('code', ''));
-
-    return "<p>Authorization code:</p><pre>{$code}</pre>"
-        .'<p>Now run on the server:</p>'
-        ."<pre>php artisan linkedin:exchange-token {$code}</pre>";
-})->name('linkedin.callback');
 
 Route::controller(SeoController::class)->group(function () {
     Route::get('/ads.txt', 'adsTxt')->name('ads.txt');

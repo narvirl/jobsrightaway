@@ -63,7 +63,6 @@ class SeoController extends Controller
             'Disallow: /reset-password',
             'Disallow: /profile/',
             'Disallow: /alerts/',
-            'Disallow: /linkedin/',
             // Apply hand-offs to employer sites.
             'Disallow: /jobs/*/go',
             'Disallow: /jobs/*/apply',
