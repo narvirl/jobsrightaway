@@ -31,8 +31,9 @@ return [
     'jooble' => [
         // Partner API key from https://jooble.org/affiliate/ — sponsored jobs stay hidden without it.
         'key' => env('JOOBLE_API_KEY'),
-        // Country site the key was issued for (each country needs its own key).
-        'host' => env('JOOBLE_HOST', 'in.jooble.org'),
+        // Site the key was issued for: keys from jooble.org/api/about only work on jooble.org,
+        // a country site (e.g. in.jooble.org) answers them with 403. jobscraper.py uses jooble.org too.
+        'host' => env('JOOBLE_HOST', 'jooble.org'),
         'keywords' => env('JOOBLE_DEFAULT_KEYWORDS', 'software developer'),
         'location' => env('JOOBLE_DEFAULT_LOCATION', 'India'),
         // Jooble allows 100 requests a day per key; stay under it.
