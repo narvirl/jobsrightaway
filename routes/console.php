@@ -31,3 +31,9 @@ Schedule::command('alerts:send weekly')
     ->weeklyOn(1, config('jobscraper.alerts_at'))
     ->withoutOverlapping(120)
     ->appendOutputTo(storage_path('logs/alerts.log'));
+
+// Ping IndexNow (Bing, Yandex and others) with jobs that changed in the morning scrape.
+Schedule::command('seo:indexnow')
+    ->dailyAt('06:00')
+    ->withoutOverlapping(30)
+    ->appendOutputTo(storage_path('logs/indexnow.log'));

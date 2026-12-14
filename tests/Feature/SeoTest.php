@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\JobListing;
+use App\Services\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class SeoTest extends TestCase
@@ -128,5 +131,127 @@ class SeoTest extends TestCase
             ->assertSee('"@type":"JobPosting"', false)
             ->assertSee('"validThrough"', false)
             ->assertSee('"@type":"BreadcrumbList"', false);
+    }
+
+    public function test_robots_txt_welcomes_search_and_ai_crawlers_and_blocks_private_paths(): void
+    {
+        $this->app['env'] = 'production';
+
+        $response = $this->get('/robots.txt')->assertOk();
+
+        foreach (['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot', 'Google-Extended'] as $agent) {
+            $response->assertSee("User-agent: {$agent}");
+        }
+
+        foreach (['/admin', '/account', '/login', '/register', '/search/', '/*?q='] as $path) {
+            $response->assertSee("Disallow: {$path}");
+        }
+
+        $response->assertDontSee('Disallow: /help');
+    }
+
+    public function test_every_public_page_has_one_h1_and_complete_share_tags(): void
+    {
+        $job = JobListing::factory()->create();
+
+        $pages = [
+            route('home'), route('jobs.index'), route('jobs.index', ['category' => 'data']), route('jobs.show', $job),
+            route('companies.index'), route('about'), route('privacy'), route('terms'), route('employer.create'),
+            route('help.index'), route('help.show', 'how-to-apply-for-a-job'),
+        ];
+
+        foreach ($pages as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+
+            $this->assertSame(1, substr_count($html, '<h1'), "{$url} should have exactly one H1");
+            $this->assertMatchesRegularExpression('/<html lang="en">/', $html);
+            $this->assertMatchesRegularExpression('/<link rel="canonical" href="[^"]+">/', $html);
+            $this->assertStringContainsString('<meta property="og:image" content="'.asset('images/og-default.png').'">', $html);
+            $this->assertStringContainsString('<meta name="twitter:card" content="summary_large_image">', $html);
+
+            preg_match('/<title>(.*?)<\/title>/s', $html, $title);
+            preg_match('/<meta name="description" content="([^"]*)">/', $html, $description);
+            $this->assertLessThanOrEqual(60, mb_strlen(html_entity_decode($title[1])), "{$url} title is too long");
+            $this->assertLessThanOrEqual(155, mb_strlen(html_entity_decode($description[1])), "{$url} description is too long");
+        }
+    }
+
+    public function test_every_page_carries_organization_and_website_schema(): void
+    {
+        $this->get(route('about'))
+            ->assertSee('"@type":"Organization"', false)
+            ->assertSee('"@type":"WebSite"', false)
+            ->assertSee('"alternateName":"Jobs Right Away"', false)
+            ->assertDontSee('aggregateRating', false);
+    }
+
+    public function test_help_articles_answer_the_question_first_and_mark_up_their_faq(): void
+    {
+        foreach (app(HelpCenter::class)->all() as $article) {
+            $words = str_word_count(str_replace('’', "'", $article['answer']));
+            $this->assertGreaterThanOrEqual(40, $words, "{$article['slug']} answer is too short");
+            $this->assertLessThanOrEqual(60, $words, "{$article['slug']} answer is too long");
+
+            $response = $this->get(route('help.show', $article['slug']))->assertOk();
+            $response->assertSee('<h1 class="mt-3 text-4xl font-extrabold">'.e($article['question']).'</h1>', false)
+                ->assertSee('"@type":"Article"', false)
+                ->assertSee('"@type":"FAQPage"', false)
+                ->assertSee('"@type":"BreadcrumbList"', false)
+                ->assertSee(e($article['faqs'][0]['question']), false)
+                ->assertSee('datetime="'.$article['updated'].'"', false);
+        }
+
+        $this->get('/help')->assertOk()->assertSee(route('help.show', 'post-a-job-for-free'), false);
+        $this->get('/help/not-an-article')->assertNotFound();
+        $this->get('/')->assertSee(route('help.show', 'how-job-alerts-work'), false);
+    }
+
+    public function test_pages_sitemap_lists_help_articles_with_a_lastmod(): void
+    {
+        JobListing::factory()->create();
+
+        $xml = $this->get('/sitemaps/pages.xml')->assertOk()->getContent();
+
+        $this->assertStringContainsString('<loc>'.route('help.show', 'is-jobsrightaway-free').'</loc>', $xml);
+        $this->assertSame(substr_count($xml, '<url>'), substr_count($xml, '<lastmod>'));
+    }
+
+    public function test_llms_txt_links_key_pages_and_help_articles(): void
+    {
+        $response = $this->get('/llms.txt')->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
+        $body = $response->getContent();
+
+        $this->assertStringStartsWith('# JobsRightAway', $body);
+        $this->assertStringContainsString('[Remote jobs]('.route('jobs.index', ['mode' => ['remote']]).')', $body);
+        $this->assertStringContainsString('('.route('help.show', 'find-remote-jobs-from-india').')', $body);
+        $this->assertLessThan(150, substr_count($body, "\n"));
+    }
+
+    public function test_indexnow_key_file_is_served(): void
+    {
+        $key = config('seo.indexnow.key');
+
+        $this->get("/{$key}.txt")->assertOk()->assertSee($key);
+    }
+
+    public function test_indexnow_command_submits_changed_job_urls(): void
+    {
+        Http::fake(['api.indexnow.org/*' => Http::response('', 202)]);
+        $job = JobListing::factory()->create();
+
+        $this->artisan('seo:indexnow', ['--force' => true])->assertSuccessful();
+
+        Http::assertSent(fn (Request $request) => $request['key'] === config('seo.indexnow.key')
+            && $request['keyLocation'] === route('indexnow.key')
+            && in_array(route('jobs.show', $job), $request['urlList'], true));
+    }
+
+    public function test_indexnow_command_does_nothing_outside_production(): void
+    {
+        Http::fake();
+
+        $this->artisan('seo:indexnow')->assertSuccessful();
+
+        Http::assertNothingSent();
     }
 }

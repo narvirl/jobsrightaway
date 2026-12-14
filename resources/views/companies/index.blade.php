@@ -1,4 +1,4 @@
-<x-layout title="Companies hiring now" :description="'Browse '.number_format($companies->total()).' companies with open tech roles, updated daily.'" :canonical="route('companies.index')" :robots="$search === '' ? 'index, follow' : 'noindex, follow'">
+<x-layout title="Companies hiring now" :description="'See '.number_format($companies->total()).' companies with open tech roles in India and remote, updated daily, and jump straight to each company’s live jobs.'" :canonical="route('companies.index')" :robots="$search === '' ? 'index, follow' : 'noindex, follow'">
     <section class="relative overflow-hidden bg-ink-950 pt-10 pb-20 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -top-32 right-0 size-96 rounded-full bg-brand-600/40 blur-[110px]"></div>

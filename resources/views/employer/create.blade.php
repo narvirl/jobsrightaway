@@ -1,4 +1,4 @@
-<x-layout title="Post a job for free" description="Post your job for free on JobsRightAway and reach experienced professionals in India and remote. No fees for employers or job seekers, ever.">
+<x-layout title="Post a job for free" :canonical="route('employer.create')" description="Post your job for free on JobsRightAway and reach experienced professionals in India and remote. No fees for employers or job seekers, ever.">
     <section class="relative overflow-hidden bg-ink-950 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="container-page relative grid gap-10 py-14 lg:grid-cols-12 lg:items-center">

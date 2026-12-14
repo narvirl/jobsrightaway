@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\JobListing;
+use App\Services\HelpCenter;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+
+#[Signature('seo:indexnow
+    {--all : Submit every public page and live job, not only what changed since the last run}
+    {--force : Submit even outside production}')]
+#[Description('Tell IndexNow search engines (Bing, Yandex and others) which URLs changed')]
+class SubmitIndexNow extends Command
+{
+    /** IndexNow accepts at most 10,000 URLs per request. */
+    private const BATCH_SIZE = 10000;
+
+    private const LAST_RUN_KEY = 'indexnow.last_submitted_at';
+
+    public function handle(HelpCenter $helpCenter): int
+    {
+        $key = (string) config('seo.indexnow.key');
+
+        if ($key === '' || ! config('seo.indexnow.enabled')) {
+            $this->warn('IndexNow is switched off (no INDEXNOW_KEY, or INDEXNOW_ENABLED=false).');
+
+            return self::SUCCESS;
+        }
+
+        if (! app()->isProduction() && ! $this->option('force')) {
+            $this->warn('Not production: nothing submitted. Pass --force to submit anyway.');
+
+            return self::SUCCESS;
+        }
+
+        $startedAt = now();
+        $urls = $this->changedUrls($helpCenter)->unique()->values();
+
+        if ($urls->isEmpty()) {
+            $this->info('No changed URLs to submit.');
+
+            return self::SUCCESS;
+        }
+
+        $host = parse_url(route('home'), PHP_URL_HOST);
+
+        foreach ($urls->chunk(self::BATCH_SIZE) as $batch) {
+            $response = Http::timeout(30)->acceptJson()->post(config('seo.indexnow.endpoint'), [
+                'host' => $host,
+                'key' => $key,
+                'keyLocation' => route('indexnow.key'),
+                'urlList' => $batch->values()->all(),
+            ]);
+
+            if (! $response->successful()) {
+                $this->error("IndexNow rejected the batch: HTTP {$response->status()}.");
+
+                return self::FAILURE;
+            }
+        }
+
+        Cache::forever(self::LAST_RUN_KEY, $startedAt->toIso8601String());
+        $this->info("Submitted {$urls->count()} URLs to IndexNow.");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @return Collection<int, string>
+     */
+    private function changedUrls(HelpCenter $helpCenter): Collection
+    {
+        $listingPages = collect([
+            route('home'),
+            route('jobs.index'),
+            route('jobs.index', ['mode' => ['remote']]),
+            route('jobs.index', ['india' => 1]),
+            route('companies.index'),
+        ]);
+
+        if ($this->option('all')) {
+            $staticPages = collect([
+                route('help.index'),
+                ...collect($helpCenter->all())->map(fn (array $article) => route('help.show', $article['slug'])),
+                route('employer.create'),
+                route('about'),
+                route('privacy'),
+                route('terms'),
+            ]);
+
+            $jobs = JobListing::active()->orderBy('id')->pluck('slug');
+
+            return $listingPages->merge($staticPages)->merge($jobs->map(fn (string $slug) => route('jobs.show', $slug)));
+        }
+
+        $since = Carbon::parse(Cache::get(self::LAST_RUN_KEY, now()->subDay()->toIso8601String()));
+
+        // Changed jobs, including ones that closed: their pages now answer 410 Gone.
+        $jobs = JobListing::query()->where('updated_at', '>=', $since)->orderBy('id')->pluck('slug');
+
+        return $jobs->isEmpty() ? collect() : $listingPages->merge($jobs->map(fn (string $slug) => route('jobs.show', $slug)));
+    }
+}

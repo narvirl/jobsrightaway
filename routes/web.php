@@ -6,6 +6,7 @@ use App\Http\Controllers\ApplyController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\EmployerJobController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\PageController;
@@ -72,6 +73,8 @@ Route::middleware('auth')->group(function () {
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/terms', [PageController::class, 'terms'])->name('terms');
+Route::get('/help', [HelpController::class, 'index'])->name('help.index');
+Route::get('/help/{slug}', [HelpController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('help.show');
 
 Route::middleware('signed')->group(function () {
     Route::get('/alerts/unsubscribe/{profile}', [AlertController::class, 'confirm'])->name('alerts.unsubscribe');
@@ -97,4 +100,8 @@ Route::controller(SeoController::class)->group(function () {
     Route::get('/sitemap.xml', 'index')->name('sitemap');
     Route::get('/sitemaps/pages.xml', 'pages')->name('sitemap.pages');
     Route::get('/sitemaps/jobs-{page}.xml', 'jobs')->whereNumber('page')->name('sitemap.jobs');
+
+    if ($indexNowKey = config('seo.indexnow.key')) {
+        Route::get('/'.$indexNowKey.'.txt', 'indexNowKey')->name('indexnow.key');
+    }
 });
