@@ -42,6 +42,15 @@ class JobListingsTable
                         ReviewStatus::Rejected => 'danger',
                         ReviewStatus::Closed => 'gray',
                     }),
+                TextColumn::make('views')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(),
+                TextColumn::make('apply_clicks')
+                    ->label('Apply clicks')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('created_at')
                     ->label('Submitted')
                     ->since()

@@ -43,6 +43,15 @@ class ScrapedJobsTable
                         'Hidden' => 'danger',
                         default => 'gray',
                     }),
+                TextColumn::make('views')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(),
+                TextColumn::make('apply_clicks')
+                    ->label('Apply clicks')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('edited_at')
                     ->label('Edited')
                     ->since()
