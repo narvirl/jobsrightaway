@@ -79,8 +79,15 @@ class VisitorCounter
      */
     public function totalVisitors(): int
     {
-        return (int) Cache::remember(self::VISITOR_CACHE_KEY, now()->addMinutes(10),
-            fn () => (int) DB::table('site_counters')->where('name', 'visitors')->value('count'));
+        return (int) Cache::remember(self::VISITOR_CACHE_KEY, now()->addMinutes(10), fn (): int => $this->currentVisitors());
+    }
+
+    /**
+     * The visitor total straight from the database, for the admin dashboard.
+     */
+    public function currentVisitors(): int
+    {
+        return (int) DB::table('site_counters')->where('name', 'visitors')->value('count');
     }
 
     private function isFirstInSession(Request $request, string $key, JobListing $job): bool
