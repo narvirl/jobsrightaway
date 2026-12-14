@@ -183,6 +183,7 @@ class SeoTest extends TestCase
             ->assertSee('"@type":"WebSite"', false)
             ->assertSee('"alternateName":"Jobs Right Away"', false)
             ->assertSee('"sameAs":["https://www.linkedin.com/company/jobs-right-away/"]', false)
+            ->assertSee('"email":"support@jobsrightaway.com"', false)
             ->assertDontSee('aggregateRating', false);
     }
 
