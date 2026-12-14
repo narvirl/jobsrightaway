@@ -75,7 +75,7 @@ class JoobleJobs
                 ]);
 
             if (! $response->successful()) {
-                Log::warning('Jooble API request failed', ['status' => $response->status()]);
+                Log::warning('Jooble API request failed', ['status' => $response->status(), 'host' => config('services.jooble.host')]);
 
                 return null;
             }
