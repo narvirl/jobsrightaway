@@ -94,6 +94,9 @@
     {{ $head ?? '' }}
 </head>
 <body class="min-h-screen font-sans">
+    @if ($tagManagerId = app(\App\Services\GoogleAnalytics::class)->tagManagerId())
+        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ $tagManagerId }}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    @endif
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn-lime">Skip to content</a>
 
     @php

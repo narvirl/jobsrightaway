@@ -37,13 +37,32 @@ class GoogleAnalytics
     }
 
     /**
+     * The Google Tag Manager container id (GTM-XXXXXXX), or null. When set, GTM loads instead of the gtag
+     * snippet and the site's events go to its dataLayer, so GA4 is configured inside GTM and nothing counts twice.
+     */
+    public function tagManagerId(): ?string
+    {
+        $id = trim((string) config('services.google_analytics.tag_manager_id'));
+
+        return preg_match('/^GTM-[A-Z0-9]+$/i', $id) === 1 ? strtoupper($id) : null;
+    }
+
+    /**
+     * Whether the site loads a Google tag at all, through Tag Manager or directly.
+     */
+    public function isTracking(): bool
+    {
+        return $this->tagManagerId() !== null || $this->measurementId() !== null;
+    }
+
+    /**
      * Remember an event (such as sign_up) to send from the next page that loads the tag, for actions that end in a redirect.
      *
      * @param  array<string, scalar>  $params
      */
     public function queueEvent(string $name, array $params = []): void
     {
-        if ($this->measurementId() === null || ! request()->hasSession()) {
+        if (! $this->isTracking() || ! request()->hasSession()) {
             return;
         }
 

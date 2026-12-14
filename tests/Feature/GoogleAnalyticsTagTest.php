@@ -39,7 +39,7 @@ class GoogleAnalyticsTagTest extends TestCase
 
         $this->get(route('jobs.show', $job))
             ->assertOk()
-            ->assertSee("gtag('event', \"view_job\"", false)
+            ->assertSee('trackEvent("view_job"', false)
             ->assertSee('"job_slug":"'.$job->slug.'"', false);
     }
 
@@ -54,8 +54,8 @@ class GoogleAnalyticsTagTest extends TestCase
             'password_confirmation' => 'a-long-password-123',
         ])->assertRedirect();
 
-        $this->get(route('account.profile'))->assertOk()->assertSee("gtag('event', \"sign_up\"", false);
-        $this->get(route('account.profile'))->assertOk()->assertDontSee("gtag('event', \"sign_up\"", false);
+        $this->get(route('account.profile'))->assertOk()->assertSee('trackEvent("sign_up"', false);
+        $this->get(route('account.profile'))->assertOk()->assertDontSee('trackEvent("sign_up"', false);
     }
 
     public function test_a_bad_measurement_id_is_ignored(): void
@@ -72,6 +72,23 @@ class GoogleAnalyticsTagTest extends TestCase
 
         $this->post('/login', ['email' => 'priya@example.com', 'password' => 'password'])->assertRedirect();
 
-        $this->get(route('account.dashboard'))->assertOk()->assertSee("gtag('event', \"login\"", false);
+        $this->get(route('account.dashboard'))->assertOk()->assertSee('trackEvent("login"', false);
+    }
+
+    public function test_tag_manager_loads_instead_of_gtag_and_gets_the_events(): void
+    {
+        config(['services.google_analytics.measurement_id' => 'G-TEST123', 'services.google_analytics.tag_manager_id' => 'GTM-K6PPC5RH']);
+        $job = JobListing::factory()->create();
+
+        $this->get(route('jobs.show', $job))
+            ->assertOk()
+            ->assertSee('https://www.googletagmanager.com/gtm.js?id=GTM-K6PPC5RH', false)
+            ->assertSee('https://www.googletagmanager.com/ns.html?id=GTM-K6PPC5RH', false)
+            ->assertSee('dataLayer.push(Object.assign({ event: name }, params))', false)
+            ->assertSee('trackEvent("view_job"', false)
+            ->assertDontSee('gtag/js', false)
+            ->assertDontSee("gtag('config'", false);
+
+        $this->get(route('privacy'))->assertOk()->assertSee('Google Analytics opt-out');
     }
 }
