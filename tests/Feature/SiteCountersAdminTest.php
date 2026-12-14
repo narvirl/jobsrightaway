@@ -98,4 +98,20 @@ class SiteCountersAdminTest extends TestCase
             ->sortTable('views', 'desc')
             ->assertCanSeeTableRecords([$postHigh, $postLow], inOrder: true);
     }
+
+    public function test_most_viewed_jobs_cuts_long_titles_and_subtitles_with_an_ellipsis(): void
+    {
+        $job = JobListing::factory()->create([
+            'title' => 'Senior Staff Principal Backend Platform Engineer for Distributed Payments Infrastructure',
+            'company' => 'An Extremely Long Company Name Private Limited',
+            'location' => 'Bengaluru, Karnataka, India',
+        ]);
+        $this->setCounters($job, 5, 1);
+
+        Livewire::test(TopViewedJobs::class)
+            ->assertCanSeeTableRecords([$job])
+            ->assertSee('Senior Staff Principal Backend Platform Engineer for Distrib...')
+            ->assertSee('An Extremely Long Company Name Private Limited · Bengaluru,...')
+            ->assertSee('Distributed Payments Infrastructure · An Extremely Long Company Name Private Limited · Bengaluru, Karnataka, India');
+    }
 }

@@ -6,6 +6,7 @@ use App\Models\JobListing;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Support\Str;
 
 /**
  * The most viewed jobs with their apply clicks, shown on the admin dashboard.
@@ -13,6 +14,9 @@ use Filament\Widgets\TableWidget;
 class TopViewedJobs extends TableWidget
 {
     protected static ?int $sort = -1;
+
+    /** Longest title or subtitle shown before it is cut with an ellipsis; the full text shows on hover. */
+    private const TEXT_LIMIT = 60;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -27,8 +31,11 @@ class TopViewedJobs extends TableWidget
             ->columns([
                 TextColumn::make('title')
                     ->weight('bold')
-                    ->limit(70)
-                    ->description(fn (JobListing $record): string => $record->company.($record->location ? ' · '.$record->location : ''))
+                    ->limit(self::TEXT_LIMIT)
+                    ->description(fn (JobListing $record): string => Str::limit(self::subtitleOf($record), self::TEXT_LIMIT))
+                    ->tooltip(fn (JobListing $record): ?string => Str::length($record->title) > self::TEXT_LIMIT || Str::length(self::subtitleOf($record)) > self::TEXT_LIMIT
+                        ? $record->title.' · '.self::subtitleOf($record)
+                        : null)
                     ->url(fn (JobListing $record): string => route('jobs.show', $record), shouldOpenInNewTab: true),
                 TextColumn::make('source')
                     ->badge()
@@ -44,5 +51,13 @@ class TopViewedJobs extends TableWidget
                     ->label('Click rate')
                     ->state(fn (JobListing $record): string => round($record->apply_clicks / max($record->views, 1) * 100, 1).'%'),
             ]);
+    }
+
+    /**
+     * The company and location line under a job's title.
+     */
+    private static function subtitleOf(JobListing $record): string
+    {
+        return $record->company.($record->location ? ' · '.$record->location : '');
     }
 }
