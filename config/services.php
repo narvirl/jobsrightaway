@@ -41,6 +41,19 @@ return [
         'cache_minutes' => (int) env('JOOBLE_CACHE_MINUTES', 360),
     ],
 
+    'google_analytics' => [
+        // GA4 web stream measurement id (G-XXXXXXXXXX). The tag and its events load only when this is set.
+        'measurement_id' => env('GA_MEASUREMENT_ID'),
+        // Google Tag Manager container id (GTM-XXXXXXX). When set it replaces the gtag snippet above:
+        // add the GA4 Google tag inside GTM, and the site's events arrive in GTM's dataLayer.
+        'tag_manager_id' => env('GTM_CONTAINER_ID'),
+        // Numeric GA4 property id, for the reports on the admin analytics page.
+        'property_id' => env('GA_PROPERTY_ID'),
+        // Absolute path to the service account's JSON key, kept outside the repository and public_html.
+        'credentials' => env('GA_CREDENTIALS_PATH'),
+        'cache_minutes' => (int) env('GA_CACHE_MINUTES', 60),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

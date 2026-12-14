@@ -48,7 +48,7 @@
                 <p>We use the following types of cookies:</p>
                 <ul class="mt-3 ml-4 list-disc space-y-1.5 text-sm">
                     <li><strong>Essential cookies</strong> — required for the site to function (session management, CSRF protection, remembering your sign-in).</li>
-                    <li><strong>Analytics cookies</strong> — help us understand which pages are popular and how visitors navigate the site, so we can improve it.</li>
+                    <li><strong>Analytics cookies</strong> — help us understand which pages are popular and how visitors navigate the site, so we can improve it.@if (app(\App\Services\GoogleAnalytics::class)->isTracking()) We use Google Analytics for this; you can opt out with the <a class="font-semibold text-brand-600 underline" href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer">Google Analytics opt-out add-on</a>.@endif</li>
                     <li><strong>Advertising cookies</strong> — this site is free because it shows ads. Third-party vendors, including Google AdSense, use cookies to serve ads based on your prior visits to this and other websites. You can opt out of personalised ads at <a class="font-semibold text-brand-600 underline" href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google Ads Settings</a> or <a class="font-semibold text-brand-600 underline" href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info</a>.</li>
                 </ul>
                 <p class="mt-3">Most browsers let you refuse or delete cookies. Blocking essential cookies will prevent sign-in from working.</p>
@@ -58,6 +58,9 @@
                 <h2 class="mb-3 text-xl font-bold">5. Third-party services</h2>
                 <ul class="ml-4 list-disc space-y-1.5 text-sm">
                     <li><strong>Google AdSense</strong> — serves contextual and interest-based advertisements. See <a class="font-semibold text-brand-600 underline" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.</li>
+                    @if (app(\App\Services\GoogleAnalytics::class)->isTracking())
+                        <li><strong>Google Analytics</strong> — measures visits, pages viewed, time on pages, traffic sources and approximate location (country or city) so we can improve the site. It does not receive your name, email or profile. See <a class="font-semibold text-brand-600 underline" href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses data from sites that use its services</a>.</li>
+                    @endif
                     <li><strong>Email delivery provider</strong> — used to send job-alert emails on our behalf. They process your email address under a data-processing agreement.</li>
                     <li><strong>Hosting provider</strong> — our servers are operated by Hostinger. Your data is stored on servers in their infrastructure.</li>
                 </ul>
