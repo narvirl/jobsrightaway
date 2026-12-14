@@ -18,15 +18,6 @@ Schedule::command('alerts:send daily')
     ->withoutOverlapping(120)
     ->appendOutputTo(storage_path('logs/alerts.log'));
 
-// LinkedIn — 6 posts/day
-foreach ([1 => '09:00', 2 => '10:00', 3 => '13:00', 4 => '16:00', 5 => '19:00', 6 => '21:00'] as $slot => $time) {
-    Schedule::command("linkedin:post --slot={$slot}")
-        ->timezone('Asia/Kolkata')
-        ->dailyAt($time)
-        ->withoutOverlapping(30)
-        ->appendOutputTo(storage_path('logs/linkedin.log'));
-}
-
 Schedule::command('alerts:send weekly')
     ->weeklyOn(1, config('jobscraper.alerts_at'))
     ->withoutOverlapping(120)
