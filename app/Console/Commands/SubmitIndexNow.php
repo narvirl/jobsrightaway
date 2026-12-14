@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 #[Signature('seo:indexnow
     {--all : Submit every public page and live job, not only what changed since the last run}
@@ -61,6 +62,11 @@ class SubmitIndexNow extends Command
 
             if (! $response->successful()) {
                 $this->error("IndexNow rejected the batch: HTTP {$response->status()}.");
+                $this->line("Sent host {$host} and keyLocation ".route('indexnow.key').'. Both must be the live site, and that URL must return only the key.');
+
+                if ($reason = trim(Str::limit(strip_tags($response->body()), 300))) {
+                    $this->line("IndexNow said: {$reason}");
+                }
 
                 return self::FAILURE;
             }

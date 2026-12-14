@@ -259,4 +259,23 @@ class SeoTest extends TestCase
 
         Http::assertNothingSent();
     }
+
+    public function test_indexnow_command_explains_a_rejection(): void
+    {
+        Http::fake(['api.indexnow.org/*' => Http::response('UserForbiddedToAccessSite', 403)]);
+        JobListing::factory()->create();
+
+        $this->artisan('seo:indexnow', ['--force' => true])
+            ->expectsOutputToContain('HTTP 403')
+            ->expectsOutputToContain('keyLocation '.route('indexnow.key'))
+            ->expectsOutputToContain('UserForbiddedToAccessSite')
+            ->assertFailed();
+    }
+
+    public function test_indexnow_key_is_also_a_static_file(): void
+    {
+        $key = config('seo.indexnow.key');
+
+        $this->assertSame($key, file_get_contents(public_path("{$key}.txt")));
+    }
 }
