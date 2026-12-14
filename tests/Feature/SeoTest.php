@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ReviewStatus;
 use App\Models\JobListing;
 use App\Services\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -240,12 +241,14 @@ class SeoTest extends TestCase
     {
         Http::fake(['api.indexnow.org/*' => Http::response('', 202)]);
         $job = JobListing::factory()->create();
+        $pending = JobListing::factory()->create(['review_status' => ReviewStatus::Pending, 'is_active' => false]);
 
         $this->artisan('seo:indexnow', ['--force' => true])->assertSuccessful();
 
         Http::assertSent(fn (Request $request) => $request['key'] === config('seo.indexnow.key')
             && $request['keyLocation'] === route('indexnow.key')
-            && in_array(route('jobs.show', $job), $request['urlList'], true));
+            && in_array(route('jobs.show', $job), $request['urlList'], true)
+            && ! in_array(route('jobs.show', $pending), $request['urlList'], true));
     }
 
     public function test_indexnow_command_does_nothing_outside_production(): void

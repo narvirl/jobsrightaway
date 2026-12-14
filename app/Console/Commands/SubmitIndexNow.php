@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\ReviewStatus;
 use App\Models\JobListing;
 use App\Services\HelpCenter;
 use Illuminate\Console\Attributes\Description;
@@ -102,7 +103,12 @@ class SubmitIndexNow extends Command
         $since = Carbon::parse(Cache::get(self::LAST_RUN_KEY, now()->subDay()->toIso8601String()));
 
         // Changed jobs, including ones that closed: their pages now answer 410 Gone.
-        $jobs = JobListing::query()->where('updated_at', '>=', $since)->orderBy('id')->pluck('slug');
+        // Employer posts still in review, or rejected, were never public, so they are left out.
+        $jobs = JobListing::query()
+            ->where('updated_at', '>=', $since)
+            ->where(fn ($query) => $query->whereNull('review_status')->orWhereNotIn('review_status', [ReviewStatus::Pending, ReviewStatus::Rejected]))
+            ->orderBy('id')
+            ->pluck('slug');
 
         return $jobs->isEmpty() ? collect() : $listingPages->merge($jobs->map(fn (string $slug) => route('jobs.show', $slug)));
     }
