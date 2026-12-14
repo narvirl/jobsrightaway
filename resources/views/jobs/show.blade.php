@@ -3,7 +3,7 @@
     $splitAt = min(2, max(1, count($paragraphs) - 1));
 @endphp
 
-<x-layout ogType="article" :canonical="route('jobs.show', $job)" :title="$job->title.' at '.$job->company" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
+<x-layout ogType="article" :canonical="route('jobs.show', $job)" :analytics-events="[['view_job', ['job_slug' => $job->slug, 'company' => $job->company, 'job_source' => $job->source, 'job_category' => $job->category?->value]]]" :title="$job->title.' at '.$job->company" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
     <x-slot:head>
         @php
         $breadcrumbSchema = json_encode([

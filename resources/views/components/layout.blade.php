@@ -6,6 +6,7 @@
     'ogType' => 'website',
     'image' => null,
     'imageAlt' => null,
+    'analyticsEvents' => [],
 ])
 
 @php
@@ -89,6 +90,7 @@
         <meta name="google-adsense-account" content="{{ config('ads.adsense_client') }}">
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}" crossorigin="anonymous"></script>
     @endif
+    @include('partials.google-analytics', ['events' => $analyticsEvents])
     {{ $head ?? '' }}
 </head>
 <body class="min-h-screen font-sans">

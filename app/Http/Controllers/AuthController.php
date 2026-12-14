@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\GoogleAnalytics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,7 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, GoogleAnalytics $analytics): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -30,7 +31,14 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
+        if ($request->user()->isDisabled()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages(['email' => User::DISABLED_MESSAGE]);
+        }
+
         $request->session()->regenerate();
+        $analytics->queueEvent('login', ['method' => 'email']);
 
         return redirect()->intended(route('account.dashboard'));
     }
@@ -54,7 +62,7 @@ class AuthController extends Controller
         }
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, GoogleAnalytics $analytics): RedirectResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
@@ -68,6 +76,7 @@ class AuthController extends Controller
 
         Auth::login($user, remember: true);
         $request->session()->regenerate();
+        $analytics->queueEvent('sign_up', ['method' => 'email']);
 
         return redirect()->intended(route('account.profile'))->with('status', 'Welcome! Complete your profile so you can apply in one click.');
     }

@@ -23,6 +23,10 @@ class User extends Authenticatable implements FilamentUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
 
+    public const ADMIN_ROLE = 'admin';
+
+    public const DISABLED_MESSAGE = 'This account has been disabled. Contact support if you think this is a mistake.';
+
     /**
      * Get the attributes that should be cast.
      *
@@ -33,6 +37,7 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'disabled_at' => 'datetime',
         ];
     }
 
@@ -41,7 +46,30 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->hasRole('admin');
+        return $this->isAdmin() && ! $this->isDisabled();
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(self::ADMIN_ROLE);
+    }
+
+    public function isDisabled(): bool
+    {
+        return $this->disabled_at !== null;
+    }
+
+    /**
+     * Block sign-in; the user is signed out on their next request.
+     */
+    public function disable(): void
+    {
+        $this->forceFill(['disabled_at' => now()])->save();
+    }
+
+    public function enable(): void
+    {
+        $this->forceFill(['disabled_at' => null])->save();
     }
 
     /**

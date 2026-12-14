@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CountSiteVisitor;
 use App\Http\Middleware\RedirectAdminHost;
+use App\Http\Middleware\SignOutDisabledUsers;
 use App\Http\Middleware\TrackEngagement;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             RedirectAdminHost::class,
+            SignOutDisabledUsers::class,
             TrackEngagement::class,
             CountSiteVisitor::class,
         ]);
