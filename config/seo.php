@@ -18,8 +18,8 @@ return [
 
     'tagline' => 'Fresh tech jobs, updated daily',
 
-    // Social profiles for Organization "sameAs". TODO: add real profile URLs (LinkedIn page, X, Instagram...).
-    'same_as' => array_values(array_filter(explode(',', (string) env('SEO_SAME_AS', '')))),
+    // Official social profiles for Organization "sameAs". SEO_SAME_AS (comma separated) replaces the default.
+    'same_as' => array_values(array_filter(explode(',', (string) env('SEO_SAME_AS', 'https://www.linkedin.com/company/jobs-right-away/')))),
 
     // Public contact address shown in structured data. TODO: confirm the mailbox exists before setting it.
     'contact_email' => env('SEO_CONTACT_EMAIL'),
