@@ -113,9 +113,18 @@ class SeoTest extends TestCase
 
     public function test_landing_pages_are_indexed_and_filter_combinations_are_not(): void
     {
-        $this->get('/jobs?category=data')
+        JobListing::factory()->count(3)->create(['category' => 'data']);
+
+        $this->get('/jobs?category=data')->assertStatus(301)->assertRedirect(route('landing', 'data-jobs'));
+        $this->get('/jobs?category=data&sort=newest&page=2')->assertRedirect(route('landing', ['landing' => 'data-jobs', 'sort' => 'newest', 'page' => 2]));
+
+        $this->get(route('landing', 'data-jobs'))
             ->assertSee('<meta name="robots" content="index', false)
-            ->assertSee('<link rel="canonical" href="'.e(route('jobs.index', ['category' => 'data'])).'"', false);
+            ->assertSee('<link rel="canonical" href="'.route('landing', 'data-jobs').'"', false);
+
+        $this->get('/jobs?skills[]=rust')
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="index', false);
 
         $this->get('/jobs?category=data&mode[]=remote&q=python')
             ->assertSee('<meta name="robots" content="noindex, follow"', false)
@@ -156,7 +165,7 @@ class SeoTest extends TestCase
         $job = JobListing::factory()->create();
 
         $pages = [
-            route('home'), route('jobs.index'), route('jobs.index', ['category' => 'data']), route('jobs.show', $job),
+            route('home'), route('jobs.index'), route('landing', 'data-jobs'), route('landing', 'remote-flutter-jobs'), route('jobs.show', $job),
             route('companies.index'), route('about'), route('privacy'), route('terms'), route('employer.create'),
             route('help.index'), route('help.show', 'how-to-apply-for-a-job'),
         ];
@@ -225,7 +234,7 @@ class SeoTest extends TestCase
         $body = $response->getContent();
 
         $this->assertStringStartsWith('# JobsRightAway', $body);
-        $this->assertStringContainsString('[Remote jobs]('.route('jobs.index', ['mode' => ['remote']]).')', $body);
+        $this->assertStringContainsString('[Remote jobs]('.route('landing', 'remote-jobs').')', $body);
         $this->assertStringContainsString('('.route('help.show', 'find-remote-jobs-from-india').')', $body);
         $this->assertLessThan(150, substr_count($body, "\n"));
     }

@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\JobCategory;
+use App\Enums\WorkMode;
+use App\Models\JobListing;
+use App\Models\Skill;
+use App\Services\LandingPages;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class LandingPagesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_landing_page_shows_matching_jobs_with_live_facts_faq_and_schema(): void
+    {
+        $flutter = Skill::create(['name' => 'Flutter', 'slug' => 'flutter']);
+        foreach (['Acme', 'Acme', 'Globex'] as $company) {
+            JobListing::factory()->create(['company' => $company, 'work_mode' => WorkMode::Remote, 'title' => "Flutter Dev at {$company}"])->skills()->attach($flutter);
+        }
+        JobListing::factory()->create(['title' => 'Onsite Flutter Dev', 'work_mode' => WorkMode::Onsite])->skills()->attach($flutter);
+
+        $this->get('/remote-flutter-jobs')
+            ->assertOk()
+            ->assertSee('<h1 class="text-4xl font-extrabold sm:text-5xl">Remote Flutter developer jobs</h1>', false)
+            ->assertSee('3 remote Flutter developer jobs are open right now at 2 companies.')
+            ->assertSee('Flutter Dev at Globex')
+            ->assertDontSee('Onsite Flutter Dev')
+            ->assertSee('How many remote Flutter developer jobs are open right now?')
+            ->assertSee('include Acme and Globex')
+            ->assertSee('"@type":"FAQPage"', false)
+            ->assertSee('"@type":"ItemList"', false)
+            ->assertSee('<meta name="robots" content="index', false)
+            ->assertSee('<link rel="canonical" href="'.route('landing', 'remote-flutter-jobs').'"', false);
+    }
+
+    public function test_thin_landing_pages_are_not_indexed_or_listed(): void
+    {
+        JobListing::factory()->create(['category' => JobCategory::Security]);
+
+        $this->get('/cyber-security-jobs')->assertOk()->assertSee('<meta name="robots" content="noindex, follow"', false);
+        $this->get('/sitemaps/pages.xml')->assertDontSee(route('landing', 'cyber-security-jobs'), false);
+    }
+
+    public function test_indexable_landing_pages_are_in_the_sitemap_and_llms_txt(): void
+    {
+        JobListing::factory()->count(3)->create(['category' => JobCategory::Ai, 'is_india' => true]);
+
+        $this->get('/sitemaps/pages.xml')->assertSee('<loc>'.route('landing', 'ai-jobs-in-india').'</loc>', false);
+        $this->get('/llms.txt')->assertSee('[AI and machine learning jobs in India]('.route('landing', 'ai-jobs-in-india').'): 3 live', false);
+    }
+
+    public function test_unknown_slugs_are_not_landing_pages(): void
+    {
+        $this->get('/underwater-basket-jobs')->assertNotFound();
+    }
+
+    public function test_job_page_links_to_its_landing_pages(): void
+    {
+        JobListing::factory()->count(3)->create(['category' => JobCategory::Ai, 'work_mode' => WorkMode::Remote]);
+        $job = JobListing::factory()->create(['category' => JobCategory::Ai, 'work_mode' => WorkMode::Remote]);
+
+        $this->get(route('jobs.show', $job))
+            ->assertSee('href="'.route('landing', 'ai-jobs').'"', false)
+            ->assertSee('href="'.route('landing', 'remote-ai-jobs').'"', false);
+    }
+
+    public function test_every_landing_page_has_a_unique_url_and_heading(): void
+    {
+        $pages = app(LandingPages::class)->all();
+
+        $this->assertCount(count($pages), array_unique(array_column($pages, 'h1')));
+        $this->assertContains('remote-flutter-jobs', array_keys($pages));
+        $this->assertContains('software-engineering-jobs-in-india', array_keys($pages));
+    }
+}

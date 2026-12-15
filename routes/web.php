@@ -15,6 +15,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SavedJobController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\SeoController;
+use App\Services\LandingPages;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -73,6 +74,7 @@ Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/terms', [PageController::class, 'terms'])->name('terms');
 Route::get('/help', [HelpController::class, 'index'])->name('help.index');
+Route::get('/{landing}', [JobController::class, 'landing'])->whereIn('landing', (new LandingPages)->slugs())->name('landing');
 Route::get('/help/{slug}', [HelpController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('help.show');
 
 Route::middleware('signed')->group(function () {
