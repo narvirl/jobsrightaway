@@ -28,7 +28,11 @@ trait ReadsGoogleAnalytics
         $analytics = app(GoogleAnalytics::class);
 
         if (! $analytics->canReport()) {
-            $this->analyticsProblem = 'Google Analytics reports are not connected. Set GA_PROPERTY_ID and GA_CREDENTIALS_PATH in .env.';
+            $this->analyticsProblem = match (true) {
+                $analytics->propertyId() === null => 'Google Analytics reports are not connected. Set GA_PROPERTY_ID in .env.',
+                $analytics->hasOAuthClient() => 'Google Analytics reports are not connected. Click "Connect Google Analytics" at the top of this page.',
+                default => 'Google Analytics reports are not connected. Set GA_OAUTH_CLIENT_ID and GA_OAUTH_CLIENT_SECRET in .env, then click "Connect Google Analytics" (or set GA_CREDENTIALS_PATH).',
+            };
 
             return $fallback;
         }

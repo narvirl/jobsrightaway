@@ -51,6 +51,10 @@ return [
         'property_id' => env('GA_PROPERTY_ID'),
         // Absolute path to the service account's JSON key, kept outside the repository and public_html.
         'credentials' => env('GA_CREDENTIALS_PATH'),
+        // OAuth web client from Google Cloud, so an admin can click "Connect Google Analytics" and sign in with
+        // their own Google account instead of using a service account. Redirect URI: <admin URL>/google-analytics/callback.
+        'oauth_client_id' => env('GA_OAUTH_CLIENT_ID'),
+        'oauth_client_secret' => env('GA_OAUTH_CLIENT_SECRET'),
         'cache_minutes' => (int) env('GA_CACHE_MINUTES', 60),
     ],
 
