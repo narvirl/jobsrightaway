@@ -2,11 +2,11 @@
     {{-- Hero --}}
     <section class="relative overflow-hidden bg-ink-950 text-white">
         <div class="bg-grid absolute inset-0"></div>
-        <div class="animate-float absolute -top-40 -left-32 size-[34rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
-        <div class="animate-float absolute -right-24 bottom-[-12rem] size-[30rem] rounded-full bg-lime-accent/20 blur-[120px] [animation-delay:-4s]"></div>
+        <div class="absolute -top-40 sm:animate-float -left-32 size-[34rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
+        <div class="absolute -right-24 sm:animate-float bottom-[-12rem] size-[30rem] rounded-full bg-lime-accent/20 blur-[120px] [animation-delay:-4s]"></div>
 
         <div class="container-page relative grid items-center gap-14 pt-16 pb-24 lg:grid-cols-12 lg:pt-24 lg:pb-32">
-            <div class="animate-rise lg:col-span-7">
+            <div class="lg:col-span-7">
                 <p class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-white/80 backdrop-blur">
                     <span class="relative flex size-2"><span class="absolute inline-flex size-full animate-ping rounded-full bg-lime-accent opacity-75"></span><span class="relative inline-flex size-2 rounded-full bg-lime-accent"></span></span>
                     {{ number_format($stats['jobs']) }} live jobs · refreshed daily

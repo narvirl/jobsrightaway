@@ -86,9 +86,28 @@
     <script type="application/ld+json">{!! $siteSchema !!}</script>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- Ad and tag scripts start once the page has loaded, so they don't hold up its first paint on phones. --}}
+    <script>
+        function loadAfterPageLoad(src, crossOrigin) {
+            var load = function () {
+                var script = document.createElement('script');
+                script.async = true;
+                script.src = src;
+                if (crossOrigin) {
+                    script.crossOrigin = 'anonymous';
+                }
+                document.head.appendChild(script);
+            };
+            var schedule = function () {
+                'requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 1500 }) : setTimeout(load, 1);
+            };
+            document.readyState === 'complete' ? schedule() : window.addEventListener('load', schedule);
+        }
+    </script>
     @if (config('ads.adsense_client'))
         <meta name="google-adsense-account" content="{{ config('ads.adsense_client') }}">
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}" crossorigin="anonymous"></script>
+        <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
+        <script>loadAfterPageLoad('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}', true);</script>
     @endif
     @include('partials.google-analytics', ['events' => $analyticsEvents])
     {{ $head ?? '' }}

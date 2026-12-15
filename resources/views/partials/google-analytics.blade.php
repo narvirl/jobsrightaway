@@ -34,9 +34,10 @@
             }
         });
     </script>
+    {{-- loadAfterPageLoad() is defined in the layout head; events pushed before the tag loads wait in dataLayer. --}}
     @if ($tagManagerId)
-        <script async src="https://www.googletagmanager.com/gtm.js?id={{ $tagManagerId }}"></script>
+        <script>loadAfterPageLoad('https://www.googletagmanager.com/gtm.js?id={{ $tagManagerId }}');</script>
     @else
-        <script async src="https://www.googletagmanager.com/gtag/js?id={{ $measurementId }}"></script>
+        <script>loadAfterPageLoad('https://www.googletagmanager.com/gtag/js?id={{ $measurementId }}');</script>
     @endif
 @endif
