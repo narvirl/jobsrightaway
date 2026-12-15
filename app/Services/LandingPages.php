@@ -175,14 +175,27 @@ class LandingPages
                     ->whereRaw('length(location) between 3 and 40')
                     ->selectRaw('location, count(*) as total')->groupBy('location')->orderByDesc('total')->limit(5)
                     ->pluck('location')->all(),
-                'newest' => $query()->max('posted_at') ? (string) $query()->max('posted_at') : null,
+                'newest' => ($newest = $query()->max('posted_at')) ? (string) $newest : null,
             ];
         });
     }
 
     public function isIndexable(string $slug): bool
     {
-        return $this->stats($slug)['jobs'] >= self::MIN_INDEXABLE_JOBS;
+        return ($this->counts()[$slug] ?? 0) >= self::MIN_INDEXABLE_JOBS;
+    }
+
+    /**
+     * Live job count for every landing page, in one cached map, so menus, the sitemap and
+     * "related" links can check them all without computing each page's full stats.
+     *
+     * @return array<string, int>
+     */
+    public function counts(): array
+    {
+        return Cache::remember('landing.counts', self::STATS_TTL_SECONDS, fn () => collect($this->all())
+            ->map(fn (array $page) => JobListing::active()->filter($page['filters'])->count())
+            ->all());
     }
 
     /**

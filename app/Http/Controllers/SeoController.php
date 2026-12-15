@@ -210,7 +210,7 @@ class SeoController extends Controller
             ...collect($landings->all())
                 ->reject(fn (array $landing) => in_array($landing['slug'], ['remote-jobs', 'jobs-in-india', 'internships'], true))
                 ->filter(fn (array $landing) => $landings->isIndexable($landing['slug']))
-                ->map(fn (array $landing) => $link($landing['h1'], route('landing', $landing['slug']), number_format($landings->stats($landing['slug'])['jobs']).' live '.$landing['phrase'].', updated daily'))
+                ->map(fn (array $landing) => $link($landing['h1'], route('landing', $landing['slug']), number_format($landings->counts()[$landing['slug']]).' live '.$landing['phrase'].', updated daily'))
                 ->values()
                 ->all(),
             '',

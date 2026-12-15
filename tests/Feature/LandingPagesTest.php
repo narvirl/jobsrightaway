@@ -33,7 +33,8 @@ class LandingPagesTest extends TestCase
             ->assertSee('"@type":"FAQPage"', false)
             ->assertSee('"@type":"ItemList"', false)
             ->assertSee('<meta name="robots" content="index', false)
-            ->assertSee('<link rel="canonical" href="'.route('landing', 'remote-flutter-jobs').'"', false);
+            ->assertSee('<link rel="canonical" href="'.route('landing', 'remote-flutter-jobs').'"', false)
+            ->assertSee('href="'.e(route('jobs.index', ['mode' => [], 'skills' => ['flutter']])).'"', false);
     }
 
     public function test_thin_landing_pages_are_not_indexed_or_listed(): void

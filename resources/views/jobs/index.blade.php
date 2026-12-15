@@ -274,11 +274,11 @@
                         @endforeach
                         @foreach (['type' => JobType::class, 'mode' => WorkMode::class, 'level' => ExperienceLevel::class] as $key => $enum)
                             @foreach ($selected($key) as $value)
-                                <a href="{{ route('jobs.index', array_merge(request()->except('page'), [$key => array_values(array_diff($selected($key), [$value]))])) }}" class="chip-brand hover:bg-brand-100">{{ $enum::from($value)->label() }} ✕</a>
+                                <a href="{{ route('jobs.index', array_merge(\Illuminate\Support\Arr::except($filters, ['page']), [$key => array_values(array_diff($selected($key), [$value]))])) }}" class="chip-brand hover:bg-brand-100">{{ $enum::from($value)->label() }} ✕</a>
                             @endforeach
                         @endforeach
                         @foreach ($selected('skills') as $value)
-                            <a href="{{ route('jobs.index', array_merge(request()->except('page'), ['skills' => array_values(array_diff($selected('skills'), [$value]))])) }}" class="chip-brand hover:bg-brand-100">#{{ collect($skills)->firstWhere('slug', $value)?->name ?? $value }} ✕</a>
+                            <a href="{{ route('jobs.index', array_merge(\Illuminate\Support\Arr::except($filters, ['page']), ['skills' => array_values(array_diff($selected('skills'), [$value]))])) }}" class="chip-brand hover:bg-brand-100">#{{ collect($skills)->firstWhere('slug', $value)?->name ?? $value }} ✕</a>
                         @endforeach
                     </div>
                 @endif
