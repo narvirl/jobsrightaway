@@ -11,7 +11,7 @@ class LocationParser
 {
     /** Country name or common alias => ISO 3166-1 alpha-2 code. */
     private const COUNTRIES = [
-        'india' => 'IN', 'united states' => 'US', 'united states of america' => 'US', 'usa' => 'US', 'us' => 'US', 'u.s.' => 'US', 'u.s.a.' => 'US', 'america' => 'US',
+        'india' => 'IN', 'united states' => 'US', 'united states of america' => 'US', 'usa' => 'US', 'us' => 'US', 'u.s.' => 'US', 'u.s.a.' => 'US',
         'united kingdom' => 'GB', 'uk' => 'GB', 'u.k.' => 'GB', 'england' => 'GB', 'scotland' => 'GB', 'wales' => 'GB', 'great britain' => 'GB', 'britain' => 'GB',
         'canada' => 'CA', 'germany' => 'DE', 'deutschland' => 'DE', 'france' => 'FR', 'spain' => 'ES', 'portugal' => 'PT', 'italy' => 'IT',
         'netherlands' => 'NL', 'the netherlands' => 'NL', 'belgium' => 'BE', 'ireland' => 'IE', 'switzerland' => 'CH', 'austria' => 'AT',
@@ -93,8 +93,8 @@ class LocationParser
         $result['locality'] = $parts[0] ?? null;
         $result['region'] = count($parts) > 1 ? $parts[count($parts) - 1] : null;
 
-        // A lone country ("India") is not a locality.
-        if ($result['locality'] !== null && isset(self::COUNTRIES[mb_strtolower($result['locality'])])) {
+        // A lone country ("India") or a work mode ("Remote") is not a locality.
+        if ($result['locality'] !== null && (isset(self::COUNTRIES[mb_strtolower($result['locality'])]) || preg_match('/^(remote|hybrid|on-?site|anywhere|worldwide)$/i', $result['locality']))) {
             $result['locality'] = null;
         }
 

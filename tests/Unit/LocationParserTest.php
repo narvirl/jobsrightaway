@@ -24,6 +24,7 @@ class LocationParserTest extends TestCase
             'several places' => ['London, UK | Remote', 'London', null, 'GB'],
             'unknown city' => ['Springfield', 'Springfield', null, null],
             'remote only' => ['Remote', null, null, null],
+            'remote with a country' => ['Remote, India', null, null, 'IN'],
             'empty' => [null, null, null, null],
         ];
     }
@@ -42,5 +43,6 @@ class LocationParserTest extends TestCase
         $this->assertSame(['India'], $parser->countriesMentioned('Remote, India'));
         $this->assertSame([], $parser->countriesMentioned('Remote - anywhere'));
         $this->assertSame([], $parser->countriesMentioned('remote, work with us'));
+        $this->assertSame([], $parser->countriesMentioned('Remote - Latin America'));
     }
 }
