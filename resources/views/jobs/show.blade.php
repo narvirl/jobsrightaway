@@ -15,10 +15,13 @@
                 ['@type' => 'ListItem', 'position' => 3, 'name' => $job->title],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
-        $jobPostingSchema = json_encode(app(\App\Services\JobPostingSchema::class)->for($job), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        $jobPosting = app(\App\Services\JobPostingSchema::class)->for($job);
+        $jobPostingSchema = $jobPosting ? json_encode($jobPosting, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) : null;
         @endphp
         <script type="application/ld+json">{!! $breadcrumbSchema !!}</script>
-        <script type="application/ld+json">{!! $jobPostingSchema !!}</script>
+        @if ($jobPostingSchema)
+            <script type="application/ld+json">{!! $jobPostingSchema !!}</script>
+        @endif
     </x-slot:head>
 
     <div id="read-progress" class="fixed top-16 left-0 z-40 h-1 w-0 bg-gradient-to-r from-brand-500 to-lime-accent transition-[width] duration-150" aria-hidden="true"></div>

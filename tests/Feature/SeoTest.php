@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\ReviewStatus;
+use App\Enums\WorkMode;
 use App\Models\JobListing;
 use App\Services\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -135,7 +136,7 @@ class SeoTest extends TestCase
 
     public function test_job_page_has_job_posting_structured_data(): void
     {
-        $job = JobListing::factory()->create();
+        $job = JobListing::factory()->create(['work_mode' => WorkMode::Onsite]);
 
         $this->get(route('jobs.show', $job))
             ->assertSee('"@type":"JobPosting"', false)
