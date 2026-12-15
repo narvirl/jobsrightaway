@@ -9,16 +9,18 @@ use App\Enums\WorkMode;
 use App\Models\JobListing;
 use App\Services\JobFacets;
 use App\Services\JobSearch;
+use App\Services\LandingPages;
 use App\Services\RoleInsights;
 use App\Services\VisitorCounter;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class JobController extends Controller
 {
-    public function index(Request $request, JobFacets $facets, JobSearch $search): View
+    public function index(Request $request, JobFacets $facets, JobSearch $search, LandingPages $landings): View|RedirectResponse
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -39,13 +41,47 @@ class JobController extends Controller
             'sort' => ['nullable', Rule::in(['recommended', 'newest', 'relevant', 'popular'])],
         ]);
 
+        // A search that is exactly one of the landing pages moves there, so links and rankings collect on one URL.
+        if ($landing = $landings->matching($filters)) {
+            return redirect()->to(route('landing', ['landing' => $landing['slug'], ...$request->only(['sort', 'page'])]), 301);
+        }
+
+        return $this->listing($request, $filters, $facets, $search);
+    }
+
+    /**
+     * A landing page: a fixed search with its own URL, heading, live facts and FAQ.
+     */
+    public function landing(Request $request, string $landing, JobFacets $facets, JobSearch $search, LandingPages $landings): View
+    {
+        $page = $landings->find($landing);
+
+        abort_if($page === null, 404);
+
+        $sort = $request->validate(['sort' => ['nullable', Rule::in(['recommended', 'newest', 'relevant', 'popular'])]]);
+
+        return $this->listing($request, [...$page['filters'], ...$sort], $facets, $search, [
+            ...$page,
+            'stats' => $landings->stats($landing),
+            'indexable' => $landings->isIndexable($landing),
+            'related' => $landings->related($landing),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  array<string, mixed>|null  $landing
+     */
+    private function listing(Request $request, array $filters, JobFacets $facets, JobSearch $search, ?array $landing = null): View
+    {
         $sort = $filters['sort'] ?? (empty($filters['q']) ? 'recommended' : 'relevant');
 
         return view('jobs.index', [
             'jobs' => $search->paginate($filters, $sort, 20)->withQueryString(),
             'filters' => $filters,
             'sort' => $sort,
-            'seo' => $this->listingSeo($request, $filters),
+            'landing' => $landing,
+            'seo' => $landing ? $this->landingSeo($request, $landing) : $this->listingSeo($request, $filters),
             'facets' => [
                 'category' => $facets->counts('category'),
                 'job_type' => $facets->counts('job_type'),
@@ -84,6 +120,20 @@ class JobController extends Controller
             'similar' => $this->similarJobs($job, 3),
             'categoryCount' => JobListing::active()->where('category', $job->category)->count(),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $landing
+     * @return array{canonical: string, robots: string}
+     */
+    private function landingSeo(Request $request, array $landing): array
+    {
+        $page = max(1, $request->integer('page', 1));
+
+        return [
+            'canonical' => route('landing', ['landing' => $landing['slug'], ...($page > 1 ? ['page' => $page] : [])]),
+            'robots' => $landing['indexable'] ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow',
+        ];
     }
 
     /**

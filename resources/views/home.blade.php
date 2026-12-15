@@ -37,7 +37,7 @@
                 <div class="mt-6 flex flex-wrap items-center gap-2 text-sm">
                     <span class="text-white/50">Trending:</span>
                     @foreach (collect($skills)->take(6) as $skill)
-                        <a href="{{ route('jobs.index', ['skills' => [$skill->slug]]) }}" class="rounded-full border border-white/15 px-3 py-1 text-white/80 transition hover:border-lime-accent hover:text-lime-accent">{{ $skill->name }}</a>
+                        <a href="{{ app(\App\Services\LandingPages::class)->url(['skills' => [$skill->slug]]) }}" class="rounded-full border border-white/15 px-3 py-1 text-white/80 transition hover:border-lime-accent hover:text-lime-accent">{{ $skill->name }}</a>
                     @endforeach
                 </div>
             </div>
@@ -105,7 +105,7 @@
                         <p class="mt-2 max-w-2xl text-ink-500">Based on your skills: {{ $skillLabel }}</p>
                     </div>
                     <div class="flex items-center gap-3">
-                        <a href="{{ route('jobs.index', ['skills' => $skillSlugs]) }}" class="text-sm font-semibold text-brand-600 hover:text-brand-700">See all matching →</a>
+                        <a href="{{ app(\App\Services\LandingPages::class)->url(['skills' => $skillSlugs]) }}" class="text-sm font-semibold text-brand-600 hover:text-brand-700">See all matching →</a>
                         <a href="{{ route('account.profile') }}#alerts" class="text-sm font-medium text-ink-400 hover:text-ink-700">Refine skills</a>
                     </div>
                 </div>
@@ -145,7 +145,7 @@
         </div>
         <div class="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
             @foreach ($categories as $index => $item)
-                <a href="{{ route('jobs.index', ['category' => $item['category']->value]) }}" @class([
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['category' => $item['category']->value]) }}" @class([
                     'group relative overflow-hidden rounded-3xl border p-6 transition duration-300 hover:-translate-y-1 hover:shadow-lift',
                     'bg-ink-900 border-ink-900 text-white md:col-span-2 md:row-span-2 flex flex-col justify-end min-h-56' => $index === 0,
                     'bg-lime-accent border-lime-accent text-ink-900' => $index === 1,
@@ -196,7 +196,7 @@
                 <ul class="mt-4 space-y-1">
                     @foreach ($locations as $location => $count)
                         <li>
-                            <a href="{{ route('jobs.index', ['location' => $location]) }}" class="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm text-ink-700 hover:bg-ink-50">
+                            <a href="{{ app(\App\Services\LandingPages::class)->url(['location' => $location]) }}" class="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm text-ink-700 hover:bg-ink-50">
                                 <span class="truncate">{{ $location }}</span><span class="text-xs text-ink-400">{{ $count }}</span>
                             </a>
                         </li>
@@ -219,7 +219,7 @@
             <div class="relative mt-8 flex flex-wrap gap-2.5">
                 @php($max = max(1, collect($skills)->max('total')))
                 @foreach ($skills as $skill)
-                    <a href="{{ route('jobs.index', ['skills' => [$skill->slug]]) }}"
+                    <a href="{{ app(\App\Services\LandingPages::class)->url(['skills' => [$skill->slug]]) }}"
                        class="rounded-full border border-white/20 bg-white/10 px-4 py-2 font-medium backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:text-brand-700"
                        style="font-size: {{ round(0.8 + ($skill->total / $max) * 0.5, 2) }}rem">
                         {{ $skill->name }} <span class="text-xs opacity-60">{{ $skill->total }}</span>
@@ -236,7 +236,7 @@
         <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             @foreach ($companies as $company => $count)
                 @php($fake = new \App\Models\JobListing(['company' => $company]))
-                <a href="{{ route('jobs.index', ['company' => $company]) }}" class="card flex flex-col items-center gap-3 p-5 text-center transition hover:-translate-y-0.5 hover:shadow-lift">
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['company' => $company]) }}" class="card flex flex-col items-center gap-3 p-5 text-center transition hover:-translate-y-0.5 hover:shadow-lift">
                     <x-company-logo :job="$fake" />
                     <span class="w-full truncate text-sm font-semibold">{{ $company }}</span>
                     <span class="chip">{{ $count }} jobs</span>

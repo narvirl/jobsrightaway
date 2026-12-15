@@ -121,8 +121,8 @@
     @php
         $user = auth()->user();
         $navLink = fn (bool $active) => 'relative px-1 py-2 text-sm font-semibold whitespace-nowrap transition '.($active ? 'text-ink-900 after:absolute after:inset-x-0 after:-bottom-[19px] after:h-0.5 after:rounded-full after:bg-brand-600' : 'text-ink-500 hover:text-ink-900');
-        $isRemote = request()->routeIs('jobs.index') && in_array('remote', (array) request('mode'));
-        $isIndia = request()->routeIs('jobs.index') && request()->boolean('india');
+        $isRemote = request()->route('landing') === 'remote-jobs';
+        $isIndia = request()->route('landing') === 'jobs-in-india';
     @endphp
     <header class="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
         <div class="container-page flex h-[68px] items-center gap-8">
@@ -135,10 +135,10 @@
             </a>
 
             <nav class="hidden h-full items-center gap-5 lg:flex xl:gap-7" aria-label="Main">
-                <a href="{{ route('jobs.index') }}" class="{{ $navLink(request()->routeIs('jobs.*') && ! $isRemote && ! $isIndia) }}">Find Jobs</a>
+                <a href="{{ route('jobs.index') }}" class="{{ $navLink((request()->routeIs('jobs.*') || request()->routeIs('landing')) && ! $isRemote && ! $isIndia) }}">Find Jobs</a>
                 <a href="{{ route('companies.index') }}" class="{{ $navLink(request()->routeIs('companies.*')) }}">Companies</a>
-                <a href="{{ route('jobs.index', ['mode' => ['remote']]) }}" class="{{ $navLink($isRemote) }}">Remote Jobs</a>
-                <a href="{{ route('jobs.index', ['india' => 1]) }}" class="{{ $navLink($isIndia) }}">Jobs in India</a>
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['mode' => ['remote']]) }}" class="{{ $navLink($isRemote) }}">Remote Jobs</a>
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['india' => 1]) }}" class="{{ $navLink($isIndia) }}">Jobs in India</a>
                 <details class="group relative" data-dropdown>
                     <summary class="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink-500 transition hover:text-ink-900 group-open:text-ink-900">
                         Browse
@@ -150,7 +150,7 @@
                             <ul class="grid grid-cols-2 gap-0.5">
                                 @foreach (\App\Enums\JobCategory::cases() as $category)
                                     @continue($category === \App\Enums\JobCategory::Other)
-                                    <li><a href="{{ route('jobs.index', ['category' => $category->value]) }}" class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-700 hover:bg-ink-50 hover:text-ink-900"><span class="text-base">{{ $category->icon() }}</span>{{ $category->label() }}</a></li>
+                                    <li><a href="{{ app(\App\Services\LandingPages::class)->url(['category' => $category->value]) }}" class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-700 hover:bg-ink-50 hover:text-ink-900"><span class="text-base">{{ $category->icon() }}</span>{{ $category->label() }}</a></li>
                                 @endforeach
                             </ul>
                         </div>
@@ -159,16 +159,16 @@
                                 <p class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">By level</p>
                                 <ul class="space-y-0.5 text-sm">
                                     @foreach (\App\Enums\ExperienceLevel::cases() as $level)
-                                        <li><a href="{{ route('jobs.index', ['level' => [$level->value]]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50 hover:text-ink-900">{{ $level->label() }}</a></li>
+                                        <li><a href="{{ app(\App\Services\LandingPages::class)->url(['level' => [$level->value]]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50 hover:text-ink-900">{{ $level->label() }}</a></li>
                                     @endforeach
                                 </ul>
                             </div>
                             <div>
                                 <p class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">Quick links</p>
                                 <ul class="space-y-0.5 text-sm">
-                                    <li><a href="{{ route('jobs.index', ['posted' => 1]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Posted today</a></li>
-                                    <li><a href="{{ route('jobs.index', ['type' => ['internship']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Internships</a></li>
-                                    <li><a href="{{ route('jobs.index', ['type' => ['contract']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Contract</a></li>
+                                    <li><a href="{{ app(\App\Services\LandingPages::class)->url(['posted' => 1]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Posted today</a></li>
+                                    <li><a href="{{ app(\App\Services\LandingPages::class)->url(['type' => ['internship']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Internships</a></li>
+                                    <li><a href="{{ app(\App\Services\LandingPages::class)->url(['type' => ['contract']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Contract</a></li>
                                 </ul>
                             </div>
                         </div>
@@ -227,8 +227,8 @@
             <div class="container-page grid gap-1 py-3 text-sm font-semibold text-ink-700">
                 <a href="{{ route('jobs.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Find Jobs</a>
                 <a href="{{ route('companies.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Companies</a>
-                <a href="{{ route('jobs.index', ['mode' => ['remote']]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Remote Jobs</a>
-                <a href="{{ route('jobs.index', ['india' => 1]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Jobs in India</a>
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['mode' => ['remote']]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Remote Jobs</a>
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['india' => 1]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Jobs in India</a>
                 <a href="{{ route('home') }}#categories" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Browse categories</a>
                 <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Job alerts</a>
                 <a href="{{ route('employer.create') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Post a job (free)</a>
@@ -266,9 +266,12 @@
                 <p class="mb-3 text-sm font-semibold text-white">Explore</p>
                 <ul class="space-y-2 text-sm">
                     <li><a class="hover:text-white" href="{{ route('jobs.index') }}">All jobs</a></li>
-                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['mode' => ['remote']]) }}">Remote jobs</a></li>
-                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['india' => 1]) }}">Jobs in India</a></li>
-                    <li><a class="hover:text-white" href="{{ route('jobs.index', ['posted' => 1]) }}">Posted today</a></li>
+                    <li><a class="hover:text-white" href="{{ app(\App\Services\LandingPages::class)->url(['mode' => ['remote']]) }}">Remote jobs</a></li>
+                    <li><a class="hover:text-white" href="{{ app(\App\Services\LandingPages::class)->url(['india' => 1]) }}">Jobs in India</a></li>
+                    <li><a class="hover:text-white" href="{{ app(\App\Services\LandingPages::class)->url(['posted' => 1]) }}">Posted today</a></li>
+                    @foreach (array_slice(app(\App\Services\LandingPages::class)->popular(), 2) as $popularSearch)
+                        <li><a class="hover:text-white" href="{{ route('landing', $popularSearch['slug']) }}">{{ $popularSearch['h1'] }}</a></li>
+                    @endforeach
                 </ul>
             </div>
             <div>

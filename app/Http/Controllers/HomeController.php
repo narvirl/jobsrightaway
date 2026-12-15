@@ -6,6 +6,7 @@ use App\Enums\JobCategory;
 use App\Models\JobListing;
 use App\Models\JobProfile;
 use App\Services\JobFacets;
+use App\Services\LandingPages;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -37,12 +38,12 @@ class HomeController extends Controller
                 ->sortBy(fn (array $item) => $item['category']->isPriority() ? 0 : 1)
                 ->values(),
             'topPicks' => [
-                ['label' => 'Flutter', 'icon' => '🦋', 'total' => $focus['flutter'], 'url' => route('jobs.index', ['skills' => ['flutter']])],
-                ['label' => 'Mobile apps', 'icon' => JobCategory::Mobile->icon(), 'total' => $categoryCounts[JobCategory::Mobile->value] ?? 0, 'url' => route('jobs.index', ['category' => JobCategory::Mobile->value])],
-                ['label' => 'AI & ML', 'icon' => JobCategory::Ai->icon(), 'total' => $categoryCounts[JobCategory::Ai->value] ?? 0, 'url' => route('jobs.index', ['category' => JobCategory::Ai->value])],
-                ['label' => 'Managers & leads', 'icon' => JobCategory::Management->icon(), 'total' => $categoryCounts[JobCategory::Management->value] ?? 0, 'url' => route('jobs.index', ['category' => JobCategory::Management->value])],
-                ['label' => 'Remote', 'icon' => '🌍', 'total' => $facets->stats()['remote'], 'url' => route('jobs.index', ['mode' => ['remote']])],
-                ['label' => 'India', 'icon' => '🛕', 'total' => $focus['india'], 'url' => route('jobs.index', ['india' => 1])],
+                ['label' => 'Flutter', 'icon' => '🦋', 'total' => $focus['flutter'], 'url' => app(LandingPages::class)->url(['skills' => ['flutter']])],
+                ['label' => 'Mobile apps', 'icon' => JobCategory::Mobile->icon(), 'total' => $categoryCounts[JobCategory::Mobile->value] ?? 0, 'url' => app(LandingPages::class)->url(['category' => JobCategory::Mobile->value])],
+                ['label' => 'AI & ML', 'icon' => JobCategory::Ai->icon(), 'total' => $categoryCounts[JobCategory::Ai->value] ?? 0, 'url' => app(LandingPages::class)->url(['category' => JobCategory::Ai->value])],
+                ['label' => 'Managers & leads', 'icon' => JobCategory::Management->icon(), 'total' => $categoryCounts[JobCategory::Management->value] ?? 0, 'url' => app(LandingPages::class)->url(['category' => JobCategory::Management->value])],
+                ['label' => 'Remote', 'icon' => '🌍', 'total' => $facets->stats()['remote'], 'url' => app(LandingPages::class)->url(['mode' => ['remote']])],
+                ['label' => 'India', 'icon' => '🛕', 'total' => $focus['india'], 'url' => app(LandingPages::class)->url(['india' => 1])],
             ],
             'skills' => $facets->topSkills(30),
             'companies' => $facets->topCompanies(12),

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\ReviewStatus;
 use App\Models\JobListing;
 use App\Services\HelpCenter;
+use App\Services\LandingPages;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -86,9 +87,11 @@ class SubmitIndexNow extends Command
         $listingPages = collect([
             route('home'),
             route('jobs.index'),
-            route('jobs.index', ['mode' => ['remote']]),
-            route('jobs.index', ['india' => 1]),
             route('companies.index'),
+            ...collect(app(LandingPages::class)->all())
+                ->filter(fn (array $landing) => app(LandingPages::class)->isIndexable($landing['slug']))
+                ->map(fn (array $landing) => route('landing', $landing['slug']))
+                ->values(),
         ]);
 
         if ($this->option('all')) {

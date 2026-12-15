@@ -11,26 +11,11 @@
             '@type' => 'BreadcrumbList',
             'itemListElement' => [
                 ['@type' => 'ListItem', 'position' => 1, 'name' => 'Jobs', 'item' => route('jobs.index')],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => $job->category->label(), 'item' => route('jobs.index', ['category' => $job->category->value])],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $job->category->label(), 'item' => app(\App\Services\LandingPages::class)->urlForCategory($job->category) ?? route('jobs.index', ['category' => $job->category->value])],
                 ['@type' => 'ListItem', 'position' => 3, 'name' => $job->title],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
-        $jobPostingSchema = json_encode(array_filter([
-            '@context' => 'https://schema.org',
-            '@type' => 'JobPosting',
-            'title' => $job->title,
-            'description' => (string) $job->description,
-            'datePosted' => $job->posted_at?->toDateString(),
-            'validThrough' => $job->posted_at?->copy()->addDays((int) config('jobscraper.max_age_days'))->toAtomString(),
-            'url' => route('jobs.show', $job),
-            'directApply' => false,
-            'identifier' => ['@type' => 'PropertyValue', 'name' => $job->company, 'value' => $job->external_id],
-            'employmentType' => strtoupper(str_replace('-', '_', $job->job_type->value)),
-            'hiringOrganization' => array_filter(['@type' => 'Organization', 'name' => $job->company, 'sameAs' => $job->company_website]),
-            'jobLocationType' => $job->work_mode === \App\Enums\WorkMode::Remote ? 'TELECOMMUTE' : null,
-            'applicantLocationRequirements' => $job->work_mode === \App\Enums\WorkMode::Remote && $job->location && ! preg_match('/anywhere|worldwide|global|remote/i', $job->location) ? ['@type' => 'Country', 'name' => $job->location] : null,
-            'jobLocation' => $job->location ? ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $job->location]] : null,
-        ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        $jobPostingSchema = json_encode(app(\App\Services\JobPostingSchema::class)->for($job), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
         @endphp
         <script type="application/ld+json">{!! $breadcrumbSchema !!}</script>
         <script type="application/ld+json">{!! $jobPostingSchema !!}</script>
@@ -45,7 +30,7 @@
             <nav class="text-sm text-white/50" aria-label="Breadcrumb">
                 <a href="{{ route('jobs.index') }}" class="hover:text-white">Jobs</a>
                 <span class="mx-1.5">/</span>
-                <a href="{{ route('jobs.index', ['category' => $job->category->value]) }}" class="hover:text-white">{{ $job->category->label() }}</a>
+                <a href="{{ app(\App\Services\LandingPages::class)->url(['category' => $job->category->value]) }}" class="hover:text-white">{{ $job->category->label() }}</a>
             </nav>
             <x-journey :current="1" dark class="mt-6" />
         </div>
@@ -101,9 +86,19 @@
                     <h3 class="mt-8 text-lg font-bold">Skills mentioned</h3>
                     <div class="mt-3 flex flex-wrap gap-2">
                         @foreach ($job->skills as $skill)
-                            <a href="{{ route('jobs.index', ['skills' => [$skill->slug]]) }}" class="chip-brand hover:bg-brand-100">#{{ $skill->name }}</a>
+                            <a href="{{ app(\App\Services\LandingPages::class)->url(['skills' => [$skill->slug]]) }}" class="chip-brand hover:bg-brand-100">#{{ $skill->name }}</a>
                         @endforeach
                     </div>
+                @endif
+
+                @php($browseMore = app(\App\Services\LandingPages::class)->forJob($job))
+                @if ($browseMore !== [])
+                    <h3 class="mt-8 text-lg font-bold">Browse similar jobs</h3>
+                    <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                        @foreach ($browseMore as $page)
+                            <li><a href="{{ route('landing', $page['slug']) }}" class="font-semibold text-brand-700 hover:text-brand-600">{{ $page['h1'] }}</a></li>
+                        @endforeach
+                    </ul>
                 @endif
             </section>
 

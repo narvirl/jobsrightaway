@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\JobCategory;
 use App\Models\JobListing;
 use App\Services\HelpCenter;
 use App\Services\JobFacets;
+use App\Services\LandingPages;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -114,17 +114,15 @@ class SeoController extends Controller
         return $this->xml($xml);
     }
 
-    public function pages(JobFacets $facets, HelpCenter $helpCenter): Response
+    public function pages(JobFacets $facets, HelpCenter $helpCenter, LandingPages $landings): Response
     {
-        $xml = Cache::remember('sitemap.pages', 3600, function () use ($facets, $helpCenter) {
+        $xml = Cache::remember('sitemap.pages', 3600, function () use ($facets, $helpCenter, $landings) {
             $jobsChanged = $this->latestJobChange();
             $pageChanged = fn (string $route) => Carbon::parse(config("seo.pages_updated.{$route}"))->toAtomString();
 
             $urls = [
                 ['loc' => route('home'), 'lastmod' => $jobsChanged, 'priority' => '1.0', 'changefreq' => 'daily'],
                 ['loc' => route('jobs.index'), 'lastmod' => $jobsChanged, 'priority' => '0.9', 'changefreq' => 'hourly'],
-                ['loc' => route('jobs.index', ['mode' => ['remote']]), 'lastmod' => $jobsChanged, 'priority' => '0.8', 'changefreq' => 'daily'],
-                ['loc' => route('jobs.index', ['india' => 1]), 'lastmod' => $jobsChanged, 'priority' => '0.8', 'changefreq' => 'daily'],
                 ['loc' => route('companies.index'), 'lastmod' => $jobsChanged, 'priority' => '0.7', 'changefreq' => 'daily'],
                 ['loc' => route('employer.create'), 'lastmod' => $pageChanged('employer.create'), 'priority' => '0.5', 'changefreq' => 'monthly'],
                 ['loc' => route('help.index'), 'lastmod' => $helpCenter->lastUpdated()->toAtomString(), 'priority' => '0.6', 'changefreq' => 'monthly'],
@@ -137,14 +135,17 @@ class SeoController extends Controller
                 $urls[] = ['loc' => route('help.show', $article['slug']), 'lastmod' => Carbon::parse($article['updated'])->toAtomString(), 'priority' => '0.6', 'changefreq' => 'monthly'];
             }
 
-            foreach (array_keys($facets->counts('category')) as $category) {
-                if ($category !== JobCategory::Other->value) {
-                    $urls[] = ['loc' => route('jobs.index', ['category' => $category]), 'lastmod' => $this->latestJobChange(fn ($query) => $query->where('category', $category)), 'priority' => '0.8', 'changefreq' => 'daily'];
+            foreach ($landings->all() as $landing) {
+                if ($landings->isIndexable($landing['slug'])) {
+                    $urls[] = ['loc' => route('landing', $landing['slug']), 'lastmod' => $this->latestJobChange(fn ($query) => $query->filter($landing['filters'])), 'priority' => '0.8', 'changefreq' => 'daily'];
                 }
             }
 
+            // Skills without their own landing page keep their search URL.
             foreach ($facets->topSkills(30) as $skill) {
-                $urls[] = ['loc' => route('jobs.index', ['skills' => [$skill->slug]]), 'lastmod' => $jobsChanged, 'priority' => '0.7', 'changefreq' => 'daily'];
+                if (! $landings->matching(['skills' => [$skill->slug]])) {
+                    $urls[] = ['loc' => route('jobs.index', ['skills' => [$skill->slug]]), 'lastmod' => $jobsChanged, 'priority' => '0.6', 'changefreq' => 'daily'];
+                }
             }
 
             return view('sitemap.urls', ['urls' => $urls])->render();
@@ -180,7 +181,7 @@ class SeoController extends Controller
      * A short, link-first summary of the site for AI assistants (https://llmstxt.org).
      * Built on each request from the same routes and help articles as the site, so it never drifts.
      */
-    public function llmsText(HelpCenter $helpCenter): Response
+    public function llmsText(HelpCenter $helpCenter, LandingPages $landings): Response
     {
         $name = config('seo.name');
         $link = fn (string $label, string $url, string $note) => "- [{$label}]({$url}): {$note}";
@@ -193,10 +194,10 @@ class SeoController extends Controller
             '## Key pages',
             $link('Home', route('home'), 'latest and recommended jobs, top skills, companies and locations'),
             $link('All jobs', route('jobs.index'), 'search and filter every live job'),
-            $link('Remote jobs', route('jobs.index', ['mode' => ['remote']]), 'remote roles, many open worldwide'),
-            $link('Jobs in India', route('jobs.index', ['india' => 1]), 'roles based in Indian cities'),
+            $link('Remote jobs', route('landing', 'remote-jobs'), 'remote roles, many open worldwide'),
+            $link('Jobs in India', route('landing', 'jobs-in-india'), 'roles based in Indian cities'),
             $link('Jobs posted today', route('jobs.index', ['posted' => 1]), 'only the newest listings'),
-            $link('Internships', route('jobs.index', ['type' => ['internship']]), 'internship roles'),
+            $link('Internships', route('landing', 'internships'), 'internship roles'),
             $link('Companies hiring', route('companies.index'), 'employers with open roles'),
             $link('Job alerts', route('profile.step', 1), 'free daily or weekly emails matched to your skills'),
             $link('Post a job', route('employer.create'), 'free job posting for employers'),
@@ -205,10 +206,12 @@ class SeoController extends Controller
             '## Help articles',
             ...array_map(fn (array $article) => $link($article['question'], route('help.show', $article['slug']), Str::limit($article['description'], 140)), array_values($helpCenter->all())),
             '',
-            '## Jobs by category',
-            ...collect(JobCategory::cases())
-                ->reject(fn (JobCategory $category) => $category === JobCategory::Other)
-                ->map(fn (JobCategory $category) => $link($category->label().' jobs', route('jobs.index', ['category' => $category->value]), 'live '.strtolower($category->label()).' openings'))
+            '## Popular job searches',
+            ...collect($landings->all())
+                ->reject(fn (array $landing) => in_array($landing['slug'], ['remote-jobs', 'jobs-in-india', 'internships'], true))
+                ->filter(fn (array $landing) => $landings->isIndexable($landing['slug']))
+                ->map(fn (array $landing) => $link($landing['h1'], route('landing', $landing['slug']), number_format($landings->counts()[$landing['slug']]).' live '.$landing['phrase'].', updated daily'))
+                ->values()
                 ->all(),
             '',
             '## Optional',

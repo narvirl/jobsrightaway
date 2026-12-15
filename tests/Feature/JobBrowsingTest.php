@@ -35,7 +35,9 @@ class JobBrowsingTest extends TestCase
             ->assertDontSee('Golang Engineer')
             ->assertDontSee('Python Closed Role');
 
-        $this->get('/jobs?skills[]=python')
+        $this->get('/jobs?skills[]=python')->assertRedirect(route('landing', 'python-jobs'));
+
+        $this->get(route('landing', 'python-jobs'))
             ->assertOk()
             ->assertSee('Python Backend Engineer')
             ->assertDontSee('Python Onsite Engineer');
@@ -85,7 +87,7 @@ class JobBrowsingTest extends TestCase
         JobListing::factory()->create(['title' => 'Pune Android Developer', 'is_india' => true]);
         JobListing::factory()->create(['title' => 'Austin Android Developer', 'is_india' => false]);
 
-        $this->get(route('jobs.index', ['india' => 1]))
+        $this->get(route('landing', 'jobs-in-india'))
             ->assertOk()
             ->assertSee('Pune Android Developer')
             ->assertDontSee('Austin Android Developer');

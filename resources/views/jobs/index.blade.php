@@ -25,11 +25,90 @@
         default => $headingText,
     };
     $pageTitle = $heading === 'All jobs' ? 'Latest tech jobs in India and remote' : $headingText;
+    $landingFaqs = [];
+    $metaDescription = 'Browse '.number_format($jobs->total()).' '.$descriptionSubject.', refreshed daily. Filter by location, job type, work mode, experience and skills.';
+    if ($landing) {
+        $stats = $landing['stats'];
+        $phrase = $landing['phrase'];
+        $headingText = $landing['h1'];
+        $pageTitle = $landing['title'];
+        $listOf = fn (array $items) => \Illuminate\Support\Arr::join($items, ', ', ' and ');
+        $metaDescription = number_format($stats['jobs']).' live '.$phrase.' from '.number_format($stats['companies']).' '.\Illuminate\Support\Str::plural('company', $stats['companies']).', updated daily. Free to search, filter and apply on the employer’s site.';
+        $landingIntro = $stats['jobs'] > 0
+            ? number_format($stats['jobs']).' '.$phrase.' are open right now at '.number_format($stats['companies']).' '.\Illuminate\Support\Str::plural('company', $stats['companies']).'. We collect them every day from company career pages and job boards, so the list stays fresh.'
+            : 'No '.$phrase.' are open right now. New roles land every morning, so set up a free alert and we will email you when one appears.';
+
+        $landingFaqs[] = ['question' => 'How many '.$phrase.' are open right now?', 'answer' => $stats['jobs'] > 0
+            ? number_format($stats['jobs']).' '.$phrase.' are live on '.config('seo.name').' right now, from '.number_format($stats['companies']).' '.\Illuminate\Support\Str::plural('company', $stats['companies']).'.'
+                .($stats['newest'] ? ' The newest was posted on '.\Illuminate\Support\Carbon::parse($stats['newest'])->format('j F Y').'.' : '')
+                .' The list is refreshed every day and closed roles are removed.'
+            : 'None at the moment. The list is refreshed every day, and a free job alert will email you when new '.$phrase.' are posted.'];
+        if ($stats['top_companies'] !== []) {
+            $landingFaqs[] = ['question' => 'Which companies are hiring for '.$phrase.'?', 'answer' => 'Companies with the most open '.$phrase.' on '.config('seo.name').' right now include '.$listOf($stats['top_companies']).'.'];
+        }
+        $remoteOnly = in_array('remote', (array) ($landing['filters']['mode'] ?? []), true);
+        $remoteSentence = match (true) {
+            $remoteOnly || $stats['remote'] === 0 => '',
+            $stats['remote'] === $stats['jobs'] => 'All of them are remote.',
+            default => number_format($stats['remote']).' of the '.number_format($stats['jobs']).' are remote.',
+        };
+        if ($stats['top_locations'] !== [] || $remoteSentence !== '') {
+            $landingFaqs[] = ['question' => 'Where are these jobs based?', 'answer' => trim(
+                ($stats['top_locations'] !== [] ? 'The most common locations are '.$listOf($stats['top_locations']).'. ' : '').$remoteSentence
+            )];
+        }
+        $landingFaqs[] = ['question' => 'How do I apply for these jobs?', 'answer' => 'Open a job and press Apply. You finish the application on the employer’s own site or the job board where it was first posted. Searching and applying through '.config('seo.name').' is free, and we never charge candidates.'];
+        $landingFaqs[] = ['question' => 'Can I get new '.$phrase.' by email?', 'answer' => 'Yes. Set up a free job alert with your skills and choose daily or weekly emails. You can stop them with one click.'];
+    }
     $activeCount = collect(['location', 'type', 'mode', 'level', 'category', 'skills', 'posted', 'salary', 'india', 'company'])
         ->sum(fn ($key) => count(array_filter((array) ($filters[$key] ?? []))));
 @endphp
 
-<x-layout :canonical="$seo['canonical']" :robots="$seo['robots']" :title="$pageTitle" :description="'Browse '.number_format($jobs->total()).' '.$descriptionSubject.', refreshed daily. Filter by location, job type, work mode, experience and skills.'">
+<x-layout :canonical="$seo['canonical']" :robots="$seo['robots']" :title="$pageTitle" :description="$metaDescription">
+    @if ($landing)
+        <x-slot:head>
+            @php
+            $landingUrl = route('landing', $landing['slug']);
+            $landingSchema = json_encode([
+                '@context' => 'https://schema.org',
+                '@graph' => [
+                    [
+                        '@type' => 'CollectionPage',
+                        '@id' => $landingUrl.'#page',
+                        'url' => $landingUrl,
+                        'name' => $landing['h1'],
+                        'description' => $metaDescription,
+                        'isPartOf' => ['@id' => route('home').'#website'],
+                        'mainEntity' => [
+                            '@type' => 'ItemList',
+                            'numberOfItems' => $jobs->total(),
+                            'itemListElement' => collect($jobs->items())->values()->map(fn ($job, $index) => [
+                                '@type' => 'ListItem',
+                                'position' => ($jobs->firstItem() ?? 1) + $index,
+                                'url' => route('jobs.show', $job),
+                                'name' => $job->title.' at '.$job->company,
+                            ])->all(),
+                        ],
+                    ],
+                    [
+                        '@type' => 'FAQPage',
+                        '@id' => $landingUrl.'#faq',
+                        'mainEntity' => collect($landingFaqs)->map(fn (array $faq) => ['@type' => 'Question', 'name' => $faq['question'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $faq['answer']]])->all(),
+                    ],
+                    [
+                        '@type' => 'BreadcrumbList',
+                        'itemListElement' => [
+                            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => route('home')],
+                            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Jobs', 'item' => route('jobs.index')],
+                            ['@type' => 'ListItem', 'position' => 3, 'name' => $landing['h1']],
+                        ],
+                    ],
+                ],
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+            @endphp
+            <script type="application/ld+json">{!! $landingSchema !!}</script>
+        </x-slot:head>
+    @endif
     <form id="job-filters" action="{{ route('jobs.index') }}" method="GET" data-autosubmit>
         {{-- Search band --}}
         <section class="relative overflow-hidden bg-ink-950 pt-10 pb-20 text-white">
@@ -37,7 +116,11 @@
             <div class="absolute -top-32 right-0 size-96 rounded-full bg-brand-600/40 blur-[110px]"></div>
             <div class="container-page relative">
                 <h1 class="text-4xl font-extrabold sm:text-5xl">{{ $headingText }}</h1>
-                <p class="mt-2 text-white/60">{{ number_format($jobs->total()) }} open roles match your search</p>
+                @if ($landing)
+                    <p class="mt-3 max-w-3xl text-white/70">{{ $landingIntro }}</p>
+                @else
+                    <p class="mt-2 text-white/60">{{ number_format($jobs->total()) }} open roles match your search</p>
+                @endif
 
                 <div class="mt-7 flex flex-col gap-2 rounded-3xl border border-white/10 bg-white/10 p-2 backdrop-blur-xl sm:flex-row sm:rounded-full">
                     <div class="relative min-w-0 flex-1">
@@ -191,11 +274,11 @@
                         @endforeach
                         @foreach (['type' => JobType::class, 'mode' => WorkMode::class, 'level' => ExperienceLevel::class] as $key => $enum)
                             @foreach ($selected($key) as $value)
-                                <a href="{{ route('jobs.index', array_merge(request()->except('page'), [$key => array_values(array_diff($selected($key), [$value]))])) }}" class="chip-brand hover:bg-brand-100">{{ $enum::from($value)->label() }} ✕</a>
+                                <a href="{{ route('jobs.index', array_merge(\Illuminate\Support\Arr::except($filters, ['page']), [$key => array_values(array_diff($selected($key), [$value]))])) }}" class="chip-brand hover:bg-brand-100">{{ $enum::from($value)->label() }} ✕</a>
                             @endforeach
                         @endforeach
                         @foreach ($selected('skills') as $value)
-                            <a href="{{ route('jobs.index', array_merge(request()->except('page'), ['skills' => array_values(array_diff($selected('skills'), [$value]))])) }}" class="chip-brand hover:bg-brand-100">#{{ collect($skills)->firstWhere('slug', $value)?->name ?? $value }} ✕</a>
+                            <a href="{{ route('jobs.index', array_merge(\Illuminate\Support\Arr::except($filters, ['page']), ['skills' => array_values(array_diff($selected('skills'), [$value]))])) }}" class="chip-brand hover:bg-brand-100">#{{ collect($skills)->firstWhere('slug', $value)?->name ?? $value }} ✕</a>
                         @endforeach
                     </div>
                 @endif
@@ -236,4 +319,31 @@
             </aside>
         </div>
     </form>
+
+    @if ($landing)
+        <div class="container-page mt-16 grid gap-10 lg:grid-cols-12">
+            <section class="lg:col-span-8" aria-labelledby="landing-faq">
+                <h2 id="landing-faq" class="text-2xl font-extrabold">{{ ucfirst($landing['phrase']) }}: common questions</h2>
+                <div class="mt-6 space-y-6">
+                    @foreach ($landingFaqs as $faq)
+                        <div>
+                            <h3 class="font-display text-lg font-bold">{{ $faq['question'] }}</h3>
+                            <p class="mt-2 leading-7 text-ink-600">{{ $faq['answer'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+                <p class="mt-6 text-sm text-ink-600">More answers in our <a href="{{ route('help.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">job search help guides</a>.</p>
+            </section>
+            @if ($landing['related'] !== [])
+                <nav class="lg:col-span-4" aria-labelledby="landing-related">
+                    <h2 id="landing-related" class="text-lg font-bold">Related searches</h2>
+                    <ul class="mt-4 space-y-2 text-sm">
+                        @foreach ($landing['related'] as $related)
+                            <li><a href="{{ route('landing', $related['slug']) }}" class="font-semibold text-brand-700 hover:text-brand-600">{{ $related['h1'] }}</a></li>
+                        @endforeach
+                    </ul>
+                </nav>
+            @endif
+        </div>
+    @endif
 </x-layout>
