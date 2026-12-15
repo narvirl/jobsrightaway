@@ -3,28 +3,38 @@
 namespace App\Services;
 
 use App\Exceptions\GoogleAnalyticsException;
+use App\Models\GoogleAnalyticsConnection;
+use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
  * Google Analytics 4: the measurement id the site's tag uses, and reports read back through the GA4 Data API
  * for the admin analytics page.
  *
- * Reports authenticate as a service account (a JSON key file kept outside the repository) and are cached,
+ * Reports authenticate with the Google account an admin connected through OAuth ("Connect Google Analytics"),
+ * or, when nobody has, as a service account (a JSON key file kept outside the repository). They are cached,
  * so the admin page makes at most a handful of API calls an hour. No Google SDK is needed: the service
- * account's token is a JWT signed with openssl and swapped for an access token over HTTPS.
+ * account's token is a JWT signed with openssl, and the OAuth refresh token is swapped for access tokens, over HTTPS.
  */
 class GoogleAnalytics
 {
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+    private const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+
+    private const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
     private const REPORT_URL = 'https://analyticsdata.googleapis.com/v1beta/properties/%s:runReport';
 
     private const QUEUED_EVENTS_KEY = 'analytics.events';
 
     private const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
+
+    private const OAUTH_TOKEN_CACHE_KEY = 'google-analytics.oauth-token';
 
     /**
      * The GA4 measurement id (G-XXXXXXX) for the site's tag, or null when Google Analytics is off.
@@ -80,13 +90,127 @@ class GoogleAnalytics
     }
 
     /**
-     * Whether the admin can read reports: a property id and a readable service-account key are set.
+     * Whether the admin can read reports: a property id is set, and a Google account is connected or a
+     * readable service-account key is configured.
      */
     public function canReport(): bool
     {
+        return $this->propertyId() !== null && $this->credentialSource() !== null;
+    }
+
+    /**
+     * What reports authenticate with: 'oauth' (the connected Google account, preferred), 'service_account', or null.
+     */
+    public function credentialSource(): ?string
+    {
+        if ($this->hasOAuthClient() && $this->connection() !== null) {
+            return 'oauth';
+        }
+
         $path = (string) config('services.google_analytics.credentials');
 
-        return $this->propertyId() !== null && $path !== '' && is_readable($path);
+        return $path !== '' && is_readable($path) ? 'service_account' : null;
+    }
+
+    /**
+     * Whether an OAuth client id and secret are set, so an admin can connect a Google account.
+     */
+    public function hasOAuthClient(): bool
+    {
+        return trim((string) config('services.google_analytics.oauth_client_id')) !== ''
+            && trim((string) config('services.google_analytics.oauth_client_secret')) !== '';
+    }
+
+    /**
+     * The connected Google account, if any.
+     */
+    public function connection(): ?GoogleAnalyticsConnection
+    {
+        return GoogleAnalyticsConnection::current();
+    }
+
+    /**
+     * Google's sign-in page, asking for read-only Analytics access and a refresh token that keeps working offline.
+     */
+    public function authorizationUrl(string $redirectUri, string $state): string
+    {
+        return self::AUTHORIZE_URL.'?'.http_build_query([
+            'client_id' => config('services.google_analytics.oauth_client_id'),
+            'redirect_uri' => $redirectUri,
+            'response_type' => 'code',
+            'scope' => 'openid email '.self::SCOPE,
+            'access_type' => 'offline',
+            'prompt' => 'consent',
+            'include_granted_scopes' => 'true',
+            'state' => $state,
+        ]);
+    }
+
+    /**
+     * Swap the code from Google's sign-in page for a refresh token, and save it as the one connection.
+     *
+     * @throws GoogleAnalyticsException
+     */
+    public function connect(string $code, string $redirectUri, ?User $connectedBy = null): GoogleAnalyticsConnection
+    {
+        $response = $this->send(fn () => Http::asForm()->acceptJson()->timeout(15)->post(self::TOKEN_URL, [
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+            'redirect_uri' => $redirectUri,
+            'client_id' => config('services.google_analytics.oauth_client_id'),
+            'client_secret' => config('services.google_analytics.oauth_client_secret'),
+        ]));
+
+        if ($response->failed()) {
+            throw new GoogleAnalyticsException('Google did not accept the sign-in: '.($response->json('error_description') ?? $response->json('error') ?? $response->status()));
+        }
+
+        $refreshToken = $response->json('refresh_token');
+
+        if (! is_string($refreshToken) || $refreshToken === '') {
+            throw new GoogleAnalyticsException('Google did not send a refresh token. Remove this app at myaccount.google.com/permissions and connect again.');
+        }
+
+        if (! str_contains((string) $response->json('scope'), self::SCOPE)) {
+            throw new GoogleAnalyticsException('Google Analytics access was not granted. Connect again and tick the box to see your Google Analytics data.');
+        }
+
+        $connection = DB::transaction(function () use ($response, $refreshToken, $connectedBy): GoogleAnalyticsConnection {
+            GoogleAnalyticsConnection::query()->delete();
+
+            return GoogleAnalyticsConnection::create([
+                'google_email' => self::emailFromIdToken((string) $response->json('id_token')),
+                'refresh_token' => $refreshToken,
+                'connected_by' => $connectedBy?->id,
+            ]);
+        });
+
+        $this->forgetOAuthAccessToken();
+
+        if (is_string($accessToken = $response->json('access_token'))) {
+            Cache::put(self::OAUTH_TOKEN_CACHE_KEY, $accessToken, now()->addSeconds(max(60, (int) $response->json('expires_in', 3600) - 300)));
+        }
+
+        return $connection;
+    }
+
+    /**
+     * Forget the connected Google account and ask Google to revoke its token. Reports fall back to the service account, if one is set.
+     */
+    public function disconnect(): void
+    {
+        $connection = $this->connection();
+
+        if ($connection !== null) {
+            try {
+                Http::asForm()->timeout(10)->post(self::REVOKE_URL, ['token' => $connection->refresh_token]);
+            } catch (ConnectionException) {
+                // The token is deleted here either way; the person can also remove access in their Google account.
+            }
+        }
+
+        GoogleAnalyticsConnection::query()->delete();
+        $this->forgetOAuthAccessToken();
     }
 
     /**
@@ -216,7 +340,7 @@ class GoogleAnalytics
     public function report(array $request): array
     {
         if (! $this->canReport()) {
-            throw new GoogleAnalyticsException('Google Analytics reporting is not set up: add GA_PROPERTY_ID and GA_CREDENTIALS_PATH to .env.');
+            throw new GoogleAnalyticsException('Google Analytics reporting is not set up: add GA_PROPERTY_ID to .env and connect a Google account (or set GA_CREDENTIALS_PATH).');
         }
 
         $cacheKey = 'google-analytics.report.'.md5($this->propertyId().json_encode($request));
@@ -252,11 +376,70 @@ class GoogleAnalytics
     }
 
     /**
-     * An OAuth access token for the service account, reused until shortly before it expires.
+     * An access token for the connected Google account, or else for the service account.
      *
      * @throws GoogleAnalyticsException
      */
     private function accessToken(): string
+    {
+        return $this->credentialSource() === 'oauth' ? $this->oauthAccessToken() : $this->serviceAccountAccessToken();
+    }
+
+    /**
+     * An access token from the connected account's refresh token, reused until shortly before it expires.
+     *
+     * @throws GoogleAnalyticsException
+     */
+    private function oauthAccessToken(): string
+    {
+        if ($token = Cache::get(self::OAUTH_TOKEN_CACHE_KEY)) {
+            return $token;
+        }
+
+        $response = $this->send(fn () => Http::asForm()->acceptJson()->timeout(15)->post(self::TOKEN_URL, [
+            'grant_type' => 'refresh_token',
+            'refresh_token' => $this->connection()?->refresh_token,
+            'client_id' => config('services.google_analytics.oauth_client_id'),
+            'client_secret' => config('services.google_analytics.oauth_client_secret'),
+        ]));
+
+        $token = $response->json('access_token');
+
+        if ($response->json('error') === 'invalid_grant') {
+            throw new GoogleAnalyticsException('Google no longer accepts the saved sign-in (it was revoked or expired). Click "Reconnect Google Analytics" at the top of this page.');
+        }
+
+        if ($response->failed() || ! is_string($token)) {
+            throw new GoogleAnalyticsException('Google refused the connected account: '.($response->json('error_description') ?? $response->json('error') ?? $response->status()));
+        }
+
+        Cache::put(self::OAUTH_TOKEN_CACHE_KEY, $token, now()->addSeconds(max(60, (int) $response->json('expires_in', 3600) - 300)));
+
+        return $token;
+    }
+
+    private function forgetOAuthAccessToken(): void
+    {
+        Cache::forget(self::OAUTH_TOKEN_CACHE_KEY);
+    }
+
+    /**
+     * The email in the id token Google sent with the code. It came straight from Google over HTTPS, so it is read without checking its signature.
+     */
+    private static function emailFromIdToken(string $idToken): ?string
+    {
+        $payload = explode('.', $idToken)[1] ?? '';
+        $claims = json_decode((string) base64_decode(strtr($payload, '-_', '+/')), true);
+
+        return is_array($claims) && is_string($claims['email'] ?? null) ? $claims['email'] : null;
+    }
+
+    /**
+     * An OAuth access token for the service account, reused until shortly before it expires.
+     *
+     * @throws GoogleAnalyticsException
+     */
+    private function serviceAccountAccessToken(): string
     {
         $key = $this->serviceAccountKey();
         $cacheKey = 'google-analytics.token.'.md5($key['client_email']);

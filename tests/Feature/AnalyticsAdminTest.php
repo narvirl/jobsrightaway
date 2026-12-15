@@ -8,10 +8,12 @@ use App\Filament\Widgets\GoogleAnalyticsStats;
 use App\Filament\Widgets\JobPageEngagement;
 use App\Filament\Widgets\SignupsChart;
 use App\Filament\Widgets\TopTrafficSources;
+use App\Models\GoogleAnalyticsConnection;
 use App\Models\User;
 use App\Services\GoogleAnalytics;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -195,5 +197,152 @@ class AnalyticsAdminTest extends TestCase
         Livewire::test(GoogleAnalyticsStats::class)
             ->assertSee('Not available')
             ->assertSee('sufficient permissions');
+    }
+
+    /**
+     * Set a GA4 property and an OAuth client, so an admin can connect their own Google account.
+     */
+    private function configureOAuthClient(): void
+    {
+        config([
+            'services.google_analytics.property_id' => '123456789',
+            'services.google_analytics.oauth_client_id' => 'client-123.apps.googleusercontent.com',
+            'services.google_analytics.oauth_client_secret' => 'secret-abc',
+        ]);
+    }
+
+    private static function idToken(string $email): string
+    {
+        $encode = fn (array $part): string => rtrim(strtr(base64_encode(json_encode($part)), '+/', '-_'), '=');
+
+        return $encode(['alg' => 'RS256']).'.'.$encode(['email' => $email]).'.signature';
+    }
+
+    public function test_connect_sends_the_admin_to_google_sign_in_for_read_only_analytics(): void
+    {
+        $this->configureOAuthClient();
+
+        Livewire::test(Analytics::class)
+            ->assertActionVisible('connectGoogleAnalytics')
+            ->assertActionHidden('disconnectGoogleAnalytics');
+
+        $response = $this->get(route('filament.admin.google-analytics.connect'));
+
+        $response->assertRedirect();
+        parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        $this->assertStringStartsWith('https://accounts.google.com/o/oauth2/v2/auth?', $response->headers->get('Location'));
+        $this->assertSame('client-123.apps.googleusercontent.com', $query['client_id']);
+        $this->assertSame(route('filament.admin.google-analytics.callback'), $query['redirect_uri']);
+        $this->assertSame('offline', $query['access_type']);
+        $this->assertStringContainsString('https://www.googleapis.com/auth/analytics.readonly', $query['scope']);
+        $this->assertSame(session('google-analytics.oauth-state'), $query['state']);
+    }
+
+    public function test_the_connect_button_is_hidden_without_an_oauth_client(): void
+    {
+        Livewire::test(Analytics::class)->assertActionHidden('connectGoogleAnalytics');
+
+        Livewire::test(GoogleAnalyticsStats::class)->assertSee('GA_PROPERTY_ID');
+
+        config(['services.google_analytics.property_id' => '123456789']);
+
+        Livewire::test(TopTrafficSources::class)->assertSee('GA_OAUTH_CLIENT_ID');
+    }
+
+    public function test_the_callback_saves_the_refresh_token_encrypted_and_reports_use_it(): void
+    {
+        $this->configureOAuthClient();
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::sequence()
+                ->push([
+                    'access_token' => 'ya29.first',
+                    'expires_in' => 3599,
+                    'refresh_token' => '1//refresh-token',
+                    'scope' => 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/analytics.readonly',
+                    'id_token' => self::idToken('owner@gmail.com'),
+                ])
+                ->push(['access_token' => 'ya29.refreshed', 'expires_in' => 3599]),
+            'analyticsdata.googleapis.com/*' => Http::response(self::report(['country'], ['activeUsers', 'screenPageViews'], [['India', '70', '210']])),
+        ]);
+
+        $this->withSession(['google-analytics.oauth-state' => 'state-xyz'])
+            ->get(route('filament.admin.google-analytics.callback', ['state' => 'state-xyz', 'code' => '4/code']))
+            ->assertRedirect(Analytics::getUrl());
+
+        $connection = GoogleAnalyticsConnection::current();
+        $this->assertSame('owner@gmail.com', $connection->google_email);
+        $this->assertSame('1//refresh-token', $connection->refresh_token);
+        $this->assertNotSame('1//refresh-token', DB::table('google_analytics_connections')->value('refresh_token'));
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://oauth2.googleapis.com/token'
+            && $request['grant_type'] === 'authorization_code'
+            && $request['code'] === '4/code'
+            && $request['client_secret'] === 'secret-abc'
+            && $request['redirect_uri'] === route('filament.admin.google-analytics.callback'));
+
+        $analytics = app(GoogleAnalytics::class);
+        $this->assertSame('oauth', $analytics->credentialSource());
+        $this->assertSame([['country' => 'India', 'users' => 70, 'page_views' => 210]], $analytics->topCountries(28));
+
+        // The access token from the sign-in is reused, so no refresh is needed yet.
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://analyticsdata.googleapis.com/')
+            && $request->hasHeader('Authorization', 'Bearer ya29.first'));
+
+        $this->assertStringContainsString('owner@gmail.com', Livewire::test(Analytics::class)->instance()->getSubheading());
+    }
+
+    public function test_the_callback_refuses_a_state_that_did_not_start_here(): void
+    {
+        $this->configureOAuthClient();
+
+        $this->withSession(['google-analytics.oauth-state' => 'state-xyz'])
+            ->get(route('filament.admin.google-analytics.callback', ['state' => 'forged', 'code' => '4/code']))
+            ->assertRedirect(Analytics::getUrl());
+
+        $this->assertNull(GoogleAnalyticsConnection::current());
+        Http::assertNothingSent();
+    }
+
+    public function test_only_admins_can_connect_google_analytics(): void
+    {
+        $this->configureOAuthClient();
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('filament.admin.google-analytics.connect'))->assertForbidden();
+    }
+
+    public function test_the_connected_account_is_preferred_over_the_service_account_and_a_revoked_sign_in_asks_to_reconnect(): void
+    {
+        $this->connectGoogleAnalytics();
+        $this->configureOAuthClient();
+        GoogleAnalyticsConnection::create(['google_email' => 'owner@gmail.com', 'refresh_token' => '1//old']);
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['error' => 'invalid_grant', 'error_description' => 'Token has been expired or revoked.'], 400),
+        ]);
+
+        Livewire::test(GoogleAnalyticsStats::class)
+            ->assertSee('Not available')
+            ->assertSee('Reconnect Google Analytics');
+
+        Http::assertSent(fn (Request $request): bool => $request['grant_type'] === 'refresh_token' && $request['refresh_token'] === '1//old');
+    }
+
+    public function test_disconnect_revokes_and_forgets_the_google_account(): void
+    {
+        $this->configureOAuthClient();
+        GoogleAnalyticsConnection::create(['google_email' => 'owner@gmail.com', 'refresh_token' => '1//old']);
+
+        Http::fake(['oauth2.googleapis.com/revoke' => Http::response()]);
+
+        Livewire::test(Analytics::class)
+            ->assertActionVisible('disconnectGoogleAnalytics')
+            ->callAction('disconnectGoogleAnalytics');
+
+        $this->assertNull(GoogleAnalyticsConnection::current());
+        $this->assertFalse(app(GoogleAnalytics::class)->canReport());
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://oauth2.googleapis.com/revoke' && $request['token'] === '1//old');
     }
 }
