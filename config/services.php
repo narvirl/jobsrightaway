@@ -36,7 +36,7 @@ return [
         'host' => env('JOOBLE_HOST', 'jooble.org'),
         'keywords' => env('JOOBLE_DEFAULT_KEYWORDS', 'software developer'),
         'location' => env('JOOBLE_DEFAULT_LOCATION', 'India'),
-        // Jooble allows 100 requests a day per key; stay under it.
+        // Jooble allows 100 requests a day per key; stay under it together with jobscraper.jooble_max_calls.
         'daily_limit' => (int) env('JOOBLE_DAILY_LIMIT', 90),
         'cache_minutes' => (int) env('JOOBLE_CACHE_MINUTES', 360),
     ],

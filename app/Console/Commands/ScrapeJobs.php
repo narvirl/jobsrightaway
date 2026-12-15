@@ -44,6 +44,10 @@ class ScrapeJobs extends Command
             '--pages', (string) ($this->option('pages') ?? config('jobscraper.pages')),
             '--out', $outPrefix,
             '--report', $reportFile,
+            '--adzuna-country', (string) config('jobscraper.adzuna_countries'),
+            '--adzuna-max-calls', (string) config('jobscraper.adzuna_max_calls'),
+            '--jooble-max-calls', (string) config('jobscraper.jooble_max_calls'),
+            '--michaelpage-tld', (string) config('jobscraper.michaelpage_sites'),
             ...($location ? ['-l', $location] : []),
         ];
 
