@@ -202,7 +202,7 @@
 
                 <div class="grid gap-4">
                     @forelse ($jobs as $job)
-                        <x-job-card :job="$job" class="animate-rise" style="animation-delay: {{ min($loop->index, 8) * 40 }}ms" />
+                        <x-job-card :job="$job" @class(['animate-rise' => $loop->index >= 2]) style="animation-delay: {{ min($loop->index, 8) * 40 }}ms" />
                         @if ($loop->iteration % config('ads.in_feed_every') === 0 && ! $loop->last)
                             <x-ad-slot placement="in-feed" />
                         @endif
