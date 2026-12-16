@@ -7,10 +7,7 @@
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -top-40 right-0 size-[26rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
         <div class="container-page relative">
-            @if ($job)
-                <x-journey :current="3" dark />
-            @endif
-            <p class="eyebrow mt-8 !text-lime-accent">Step {{ $step }} of {{ count($steps) }}</p>
+            <p class="eyebrow !text-lime-accent">Step {{ $step }} of {{ count($steps) }}</p>
             <h1 class="mt-2 text-4xl font-extrabold sm:text-5xl">{{ $steps[$step]['title'] }}</h1>
             <p class="mt-2 text-white/60">{{ $steps[$step]['subtitle'] }}</p>
         </div>

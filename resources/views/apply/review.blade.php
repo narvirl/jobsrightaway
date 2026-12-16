@@ -3,8 +3,7 @@
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -top-40 right-0 size-[26rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
         <div class="container-page relative">
-            <x-journey :current="3" dark />
-            <p class="eyebrow mt-8 !text-lime-accent">One-click apply</p>
+            <p class="eyebrow !text-lime-accent">One-click apply</p>
             <h1 class="mt-2 text-4xl font-extrabold sm:text-5xl">Your profile is ready</h1>
             <p class="mt-2 text-white/60">Check your details, then continue to {{ $job->company }}’s application page.</p>
         </div>

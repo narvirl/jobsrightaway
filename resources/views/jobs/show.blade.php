@@ -35,7 +35,6 @@
                 <span class="mx-1.5">/</span>
                 <a href="{{ app(\App\Services\LandingPages::class)->url(['category' => $job->category->value]) }}" class="hover:text-white">{{ $job->category->label() }}</a>
             </nav>
-            <x-journey :current="1" dark class="mt-6" />
         </div>
     </section>
 
@@ -107,8 +106,8 @@
 
             <div class="mt-6 flex flex-col items-center justify-between gap-4 rounded-card bg-lime-accent p-6 sm:flex-row sm:p-8">
                 <div>
-                    <p class="font-display text-xl font-extrabold">Interested? Next: prepare in 30 seconds.</p>
-                    <p class="text-sm text-ink-700">A skills checklist and interview questions for this role.</p>
+                    <p class="font-display text-xl font-extrabold">Prepare before you apply</p>
+                    <p class="text-sm text-ink-700">A quick skills checklist and common interview questions for this role.</p>
                 </div>
                 <a href="{{ route('jobs.insights', $job) }}" class="btn-dark shrink-0 px-7 py-3">Continue →</a>
             </div>

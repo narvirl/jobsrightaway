@@ -3,8 +3,7 @@
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -right-20 -bottom-40 size-[28rem] rounded-full bg-lime-accent/20 blur-[120px]"></div>
         <div class="container-page relative">
-            <x-journey :current="2" dark />
-            <p class="eyebrow mt-8 !text-lime-accent">Before you apply</p>
+            <p class="eyebrow !text-lime-accent">Before you apply</p>
             <h1 class="mt-2 max-w-3xl text-4xl font-extrabold sm:text-5xl">Stand out for <span class="text-gradient">{{ $job->title }}</span></h1>
             <p class="mt-3 text-white/60">at {{ $job->company }} · {{ number_format($categoryCount) }} other {{ strtolower($job->category->label()) }} roles are open right now</p>
         </div>
