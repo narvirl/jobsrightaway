@@ -1119,29 +1119,57 @@ def scrape_jooble(f, a):
     return jobs
 
 
+def _job_rows(d):
+    """The first list of job-looking dicts in a JSON answer, wherever the API version puts it."""
+    if isinstance(d, list):
+        if d and isinstance(d[0], dict) and any(k in d[0] for k in ("titel", "stellenangebotsTitel", "beruf", "refnr", "referenznummer")):
+            return d
+        for v in d:
+            rows = _job_rows(v)
+            if rows:
+                return rows
+    elif isinstance(d, dict):
+        for v in d.values():
+            rows = _job_rows(v)
+            if rows:
+                return rows
+    return []
+
+
 def scrape_arbeitsagentur(f, a):
     """Germany's Federal Employment Agency job search (public API of arbeitsagentur.de, documented at bund.dev)."""
     jobs = []
     for p in range(1, a.pages + 1):
-        d = None
-        for version in ("v4", "v6"):
+        rows, answered = [], []
+        for version in ("v6", "v4"):
             d = getj(f, f"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/{version}/jobs",
-                     params={"was": a.query, "angebotsart": 1, "page": p, "size": 100},
+                     params={"was": a.query, "angebotsart": 1, "page": p, "size": 50},
                      headers={"X-API-Key": "jobboerse-jobsuche"})
-            if d is not None:
+            if d is None:
+                continue
+            answered.append(f"{version}: {', '.join(list(d)[:6]) if isinstance(d, dict) else type(d).__name__}")
+            rows = _job_rows(d)
+            if rows:
                 break
-        if d is None:
+        if not answered:
             site_error(a, f"q={a.query}: no answer from the Jobsuche API")
             break
-        rows = d.get("stellenangebote") or []
+        if not rows and p == 1 and a.query == a.queries[0]:
+            # Log the answer's shape once, so the health page shows what changed.
+            site_error(a, f"q={a.query}: no jobs in the answer ({'; '.join(answered)})")
         for j in rows:
             ref = j.get("refnr") or j.get("referenznummer") or ""
             place = j.get("arbeitsort") or {}
+            if isinstance(place, list):
+                place = place[0] if place else {}
+            company = j.get("arbeitgeber")
+            if isinstance(company, dict):
+                company = company.get("name", "")
             url = j.get("externeUrl") or (f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}" if ref else "")
-            jobs.append(Job("arbeitsagentur", clean(j.get("titel") or j.get("beruf")), clean(j.get("arbeitgeber")),
-                            ", ".join(filter(None, [clean(place.get("ort")), "Germany"])),
+            jobs.append(Job("arbeitsagentur", clean(j.get("titel") or j.get("stellenangebotsTitel") or j.get("beruf")),
+                            clean(company), ", ".join(filter(None, [clean(place.get("ort")), "Germany"])),
                             url, (j.get("aktuelleVeroeffentlichungsdatum") or j.get("eintrittsdatum") or "")[:10]))
-        if len(rows) < 100:
+        if len(rows) < 50:
             break
         f.polite()
     return jobs
