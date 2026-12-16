@@ -24,5 +24,8 @@
                 </li>
             @endforeach
         </ul>
+        <p class="mt-3 text-xs text-ink-400">
+            <a href="https://jooble.org" target="_blank" rel="noopener" class="hover:text-brand-700 hover:underline">Jobs by Jooble</a>
+        </p>
     </section>
 @endif
