@@ -1047,18 +1047,27 @@ def scrape_jooble(f, a):
         print("  [jooble] set JOOBLE_API_KEY (free at jooble.org/api/about) to enable")
         return []
     jobs = []
-    for p in range(1, a.pages + 1):
+    for p in range(1, a.jooble_pages + 1):
         if not take_call(a, "jooble"):
             break
         try:
-            d = f.session.post(f"https://jooble.org/api/{key}",
-                               json={"keywords": a.query, "location": a.location or "India", "page": p}, timeout=30).json()
-        except Exception:
+            # Jooble returns ~20 jobs a page by default; ask for more per call to get more out of the daily quota.
+            r = f.session.post(f"https://jooble.org/api/{key}", timeout=30,
+                               json={"keywords": a.query, "location": a.location or "India", "page": p,
+                                     "ResultOnPage": a.jooble_per_page})
+        except requests.RequestException as e:
+            site_error(a, f"q={a.query}: {str(e)[:150]}")
             break
-        for j in d.get("jobs", []):
+        if r.status_code != 200:
+            site_error(a, f"q={a.query}: HTTP {r.status_code}")
+            break
+        rows = r.json().get("jobs", [])
+        for j in rows:
             jobs.append(Job("jooble", clean(j.get("title")), clean(j.get("company")), clean(j.get("location")),
                             j.get("link", ""), (j.get("updated") or "")[:10], clean(j.get("salary")),
                             description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
+        if len(rows) < a.jooble_per_page:
+            break
     return jobs
 
 
@@ -1248,8 +1257,10 @@ def main():
     ap.add_argument("--greenhouse-boards", default="", help="slugs for the greenhouse-only scraper")
     ap.add_argument("--adzuna-country", default="in", help="comma list of Adzuna countries: " + ",".join(ADZUNA_COUNTRIES))
     ap.add_argument("--adzuna-max-calls", type=int, default=100, help="Adzuna API calls per run (0 = no limit)")
-    ap.add_argument("--jooble-max-calls", type=int, default=10,
+    ap.add_argument("--jooble-max-calls", type=int, default=20,
                     help="Jooble API calls per run (0 = no limit); the key's 100/day is shared with the site's sponsored jobs")
+    ap.add_argument("--jooble-per-page", type=int, default=100, help="jobs asked for per Jooble API call")
+    ap.add_argument("--jooble-pages", type=int, default=1, help="Jooble pages per query (each page is one API call)")
     ap.add_argument("--indeed-domain", default="in.indeed.com")
     ap.add_argument("--michaelpage-tld", default="co.in",
                     help="comma list of Michael Page country sites: " + ",".join(MICHAELPAGE_SITES))
