@@ -71,6 +71,7 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::get('/about', [PageController::class, 'about'])->name('about');
+Route::get('/contact', [PageController::class, 'contact'])->name('contact');
 Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/terms', [PageController::class, 'terms'])->name('terms');
 Route::get('/help', [HelpController::class, 'index'])->name('help.index');

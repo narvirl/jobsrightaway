@@ -52,6 +52,7 @@ class SeoController extends Controller
         }
 
         $rules = [
+            ...(config('seo.content_signal') ? ['Content-Signal: '.config('seo.content_signal')] : []),
             'Allow: /',
             // Accounts, sign-in and personal pages.
             'Disallow: /admin',
@@ -127,6 +128,7 @@ class SeoController extends Controller
                 ['loc' => route('employer.create'), 'lastmod' => $pageChanged('employer.create'), 'priority' => '0.5', 'changefreq' => 'monthly'],
                 ['loc' => route('help.index'), 'lastmod' => $helpCenter->lastUpdated()->toAtomString(), 'priority' => '0.6', 'changefreq' => 'monthly'],
                 ['loc' => route('about'), 'lastmod' => $pageChanged('about'), 'priority' => '0.3', 'changefreq' => 'monthly'],
+                ['loc' => route('contact'), 'lastmod' => $pageChanged('contact'), 'priority' => '0.3', 'changefreq' => 'monthly'],
                 ['loc' => route('privacy'), 'lastmod' => $pageChanged('privacy'), 'priority' => '0.2', 'changefreq' => 'monthly'],
                 ['loc' => route('terms'), 'lastmod' => $pageChanged('terms'), 'priority' => '0.2', 'changefreq' => 'monthly'],
             ];
@@ -202,6 +204,11 @@ class SeoController extends Controller
             $link('Job alerts', route('profile.step', 1), 'free daily or weekly emails matched to your skills'),
             $link('Post a job', route('employer.create'), 'free job posting for employers'),
             $link('About', route('about'), 'what the site does and how listings are collected'),
+            $link('Contact', route('contact'), 'email '.config('seo.contact_email').' for help, corrections or partnerships'),
+            '',
+            '## For AI agents',
+            '',
+            'Every public page is also available as Markdown: request it with the header `Accept: text/markdown`. Job searches take the same query parameters as the site, for example '.route('jobs.index', ['q' => 'flutter', 'location' => 'remote']).'.',
             '',
             '## Help articles',
             ...array_map(fn (array $article) => $link($article['question'], route('help.show', $article['slug']), Str::limit($article['description'], 140)), array_values($helpCenter->all())),

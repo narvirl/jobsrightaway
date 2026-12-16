@@ -1,4 +1,56 @@
 <x-layout :canonical="route('home')" title="Tech jobs in India and remote, updated daily" description="Search fresh tech jobs in India and remote roles worldwide from hundreds of company career pages, updated daily. Free job alerts, no fees for job seekers.">
+    <x-slot:head>
+        @php
+        $homeSchema = json_encode([
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'CollectionPage',
+                    '@id' => route('home').'#page',
+                    'url' => route('home'),
+                    'name' => 'Tech jobs in India and remote, updated daily',
+                    'isPartOf' => ['@id' => route('home').'#website'],
+                    'about' => ['@id' => route('home').'#organization'],
+                    'mainEntity' => ['@id' => route('home').'#latest-jobs'],
+                ],
+                [
+                    '@type' => 'ItemList',
+                    '@id' => route('home').'#latest-jobs',
+                    'name' => 'Latest jobs',
+                    'numberOfItems' => $latest->count(),
+                    'itemListElement' => $latest->values()->map(fn ($job, int $index) => [
+                        '@type' => 'ListItem',
+                        'position' => $index + 1,
+                        'url' => route('jobs.show', $job),
+                        'name' => $job->title.' at '.$job->company,
+                    ])->all(),
+                ],
+                [
+                    '@type' => 'FAQPage',
+                    '@id' => route('home').'#faq',
+                    'mainEntity' => collect($questions)->map(fn (array $article) => [
+                        '@type' => 'Question',
+                        'name' => $article['question'],
+                        'url' => route('help.show', $article['slug']),
+                        'acceptedAnswer' => ['@type' => 'Answer', 'text' => $article['answer']],
+                    ])->all(),
+                ],
+                [
+                    '@type' => 'Service',
+                    '@id' => route('home').'#job-search',
+                    'name' => 'Free job search and job alerts',
+                    'serviceType' => 'Job search',
+                    'description' => 'Search tech and professional jobs collected daily from company career pages and job boards, and get free daily or weekly job alert emails matched to your skills.',
+                    'provider' => ['@id' => route('home').'#organization'],
+                    'areaServed' => 'Worldwide',
+                    'url' => route('jobs.index'),
+                    'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
+                ],
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        @endphp
+        <script type="application/ld+json">{!! $homeSchema !!}</script>
+    </x-slot:head>
     {{-- Hero --}}
     <section class="relative overflow-hidden bg-ink-950 text-white">
         <div class="bg-grid absolute inset-0"></div>
@@ -257,5 +309,21 @@
                 <a href="{{ route('profile.step', 1) }}" class="btn-lime px-8 py-4 text-base">Create my job alerts →</a>
             </div>
         </div>
+    </section>
+
+    {{-- Common questions --}}
+    <section class="container-page mt-20" id="faq">
+        <p class="eyebrow">Common questions</p>
+        <h2 class="mt-2 text-3xl font-extrabold sm:text-4xl">Before you start</h2>
+        <div class="mt-8 grid gap-4 md:grid-cols-2">
+            @foreach ($questions as $article)
+                <div class="card p-6">
+                    <h3 class="font-display text-lg font-bold text-ink-900">{{ $article['question'] }}</h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-600">{{ $article['answer'] }}</p>
+                    <a href="{{ route('help.show', $article['slug']) }}" class="mt-3 inline-block text-sm font-semibold text-brand-700 hover:text-brand-600">Read more →</a>
+                </div>
+            @endforeach
+        </div>
+        <p class="mt-6 text-sm text-ink-600">More answers in our <a href="{{ route('help.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">help guides</a>, or <a href="{{ route('contact') }}" class="font-semibold text-brand-700 hover:text-brand-600">contact us</a>.</p>
     </section>
 </x-layout>

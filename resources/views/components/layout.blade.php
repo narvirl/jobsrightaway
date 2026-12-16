@@ -35,6 +35,15 @@
                 'areaServed' => 'Worldwide',
                 'sameAs' => config('seo.same_as') ?: null,
                 'email' => config('seo.contact_email'),
+                'telephone' => config('seo.contact_phone'),
+                'contactPoint' => array_filter([
+                    '@type' => 'ContactPoint',
+                    'contactType' => 'customer support',
+                    'email' => config('seo.contact_email'),
+                    'telephone' => config('seo.contact_phone'),
+                    'url' => route('contact'),
+                    'availableLanguage' => ['English'],
+                ]),
             ]),
             [
                 '@type' => 'WebSite',
@@ -80,6 +89,7 @@
     <meta name="twitter:image:alt" content="{{ $shareImageAlt }}">
     <link rel="sitemap" type="application/xml" href="{{ route('sitemap') }}">
     <link rel="alternate" type="text/plain" title="llms.txt" href="{{ route('llms') }}">
+    <link rel="alternate" type="text/markdown" title="This page as Markdown" href="{{ $canonicalUrl }}">
     <meta name="theme-color" content="#ffffff">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230d1226'/><circle cx='22' cy='10' r='4' fill='%23c8f560'/><path d='M9 21c2 3 8 3 10-1' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
     <link rel="apple-touch-icon" href="{{ asset(config('seo.logo')) }}">
@@ -261,6 +271,7 @@
             <div class="md:col-span-2">
                 <p class="font-display text-2xl font-extrabold text-white">jobs<span class="text-lime-accent">right</span>away</p>
                 <p class="mt-3 max-w-sm text-sm leading-6">Fresh roles from hundreds of company career pages, job boards and employers who post here directly, refreshed every day. Free for job seekers and employers, always.</p>
+                <p class="mt-4 text-sm">Questions? Email <a class="font-semibold text-white hover:text-lime-accent" href="mailto:{{ config('seo.contact_email') }}">{{ config('seo.contact_email') }}</a></p>
             </div>
             <div>
                 <p class="mb-3 text-sm font-semibold text-white">Explore</p>
@@ -287,6 +298,7 @@
                 <p class="mb-3 text-sm font-semibold text-white">Company</p>
                 <ul class="space-y-2 text-sm">
                     <li><a class="hover:text-white" href="{{ route('about') }}">About</a></li>
+                    <li><a class="hover:text-white" href="{{ route('contact') }}">Contact us</a></li>
                     <li><a class="hover:text-white" href="{{ route('privacy') }}">Privacy policy</a></li>
                     <li><a class="hover:text-white" href="{{ route('terms') }}">Terms &amp; conditions</a></li>
                     <li><a class="hover:text-white" href="{{ route('companies.index') }}">Companies</a></li>

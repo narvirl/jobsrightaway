@@ -167,7 +167,7 @@ class SeoTest extends TestCase
 
         $pages = [
             route('home'), route('jobs.index'), route('landing', 'data-jobs'), route('landing', 'remote-flutter-jobs'), route('jobs.show', $job),
-            route('companies.index'), route('about'), route('privacy'), route('terms'), route('employer.create'),
+            route('companies.index'), route('about'), route('contact'), route('privacy'), route('terms'), route('employer.create'),
             route('help.index'), route('help.show', 'how-to-apply-for-a-job'),
         ];
 
