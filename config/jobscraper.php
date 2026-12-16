@@ -81,9 +81,9 @@ return [
     // More countries make the run longer; the daily scrape starts at daily_at below.
     'timeout_seconds' => (int) env('JOBSCRAPER_TIMEOUT', 7200),
 
-    // The daily scrape starts at daily_at in this timezone: 01:00 India time (19:30 UTC the day before).
-    // A :30 UTC slot needs the server cron to run `schedule:run` every minute, not hourly.
-    'daily_at' => env('JOBSCRAPER_DAILY_AT', '01:00'),
+    // The daily scrape starts at daily_at in this timezone: 01:30 India time (20:00 UTC the day before).
+    // The server cron runs `schedule:run` hourly, so keep this on a whole UTC hour (:30 in India time).
+    'daily_at' => env('JOBSCRAPER_DAILY_AT', '01:30'),
 
     'timezone' => env('JOBSCRAPER_TIMEZONE', 'Asia/Kolkata'),
 

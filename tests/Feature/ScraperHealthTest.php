@@ -340,15 +340,15 @@ class ScraperHealthTest extends TestCase
         Sleep::assertSleptTimes(1);
     }
 
-    public function test_the_daily_scrape_runs_at_one_am_india_time(): void
+    public function test_the_daily_scrape_runs_at_half_past_one_india_time_on_a_whole_utc_hour(): void
     {
         $scrape = collect(app(Schedule::class)->events())
             ->first(fn (Event $event): bool => str_ends_with($event->command, "'artisan' jobs:scrape"));
 
-        $this->assertSame('0 1 * * *', $scrape->expression);
+        $this->assertSame('30 1 * * *', $scrape->expression);
         $this->assertSame('Asia/Kolkata', $scrape->timezone);
 
-        Carbon::setTestNow(Carbon::parse('2026-12-16 19:30:00', 'UTC'));
+        Carbon::setTestNow(Carbon::parse('2026-12-16 20:00:00', 'UTC'));
         $this->assertTrue($scrape->isDue($this->app));
 
         Carbon::setTestNow(Carbon::parse('2026-12-17 03:00:00', 'UTC'));
