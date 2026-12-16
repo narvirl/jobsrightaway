@@ -53,7 +53,8 @@ return [
     'jooble_locations' => env('JOBSCRAPER_JOOBLE_LOCATIONS', 'India,United Arab Emirates'),
 
     // Michael Page English-language country sites by domain ending: co.in (India), ae (UAE), co.uk, com (USA), ca ...
-    'michaelpage_sites' => env('JOBSCRAPER_MICHAELPAGE_SITES', 'co.in,ae,co.uk,com.sg,com.au,com,ca,com.hk,com.my,ie,co.nz'),
+    // co.nz answers our requests with HTTP 403, so it is left out.
+    'michaelpage_sites' => env('JOBSCRAPER_MICHAELPAGE_SITES', 'co.in,ae,co.uk,com.sg,com.au,com,ca,com.hk,com.my,ie'),
 
     // Searched first on every run, then the broad IT sweep. Comma separated.
     'priority_queries' => env('JOBSCRAPER_PRIORITY_QUERIES', 'flutter developer,mobile developer,android developer,ios developer,react native developer,ai engineer,machine learning engineer,generative ai,engineering manager,product manager,project manager,technical lead'),
