@@ -58,12 +58,7 @@ class ScraperHealth extends Page implements HasTable
             Action::make('runScraper')
                 ->label('Run scraper now')
                 ->icon(Heroicon::OutlinedPlay)
-                ->disabled(fn (): bool => ScrapeRun::inProgress() !== null)
-                ->tooltip(fn (): ?string => match (ScrapeRun::inProgress()?->status) {
-                    ScrapeRunStatus::Queued => 'A scrape is queued and will start shortly',
-                    ScrapeRunStatus::Running => 'A scrape is running now',
-                    default => null,
-                })
+                ->hidden(fn (): bool => ScrapeRun::inProgress() !== null)
                 ->requiresConfirmation()
                 ->modalHeading('Run the scraper now?')
                 ->modalDescription('This fetches jobs from every source and imports them, the same as the daily run. It takes a while, often an hour or more. You can leave this page; the results show up here when it is done.')
@@ -84,6 +79,36 @@ class ScraperHealth extends Page implements HasTable
                             ? 'It runs in the background. This page updates while it runs.'
                             : 'It starts at the next scheduler run (the server cron).')
                         ->send();
+
+                    $this->redirect(static::getUrl());
+                }),
+            Action::make('stopScraper')
+                ->label(fn (): string => ScrapeRun::inProgress()?->stop_requested_at ? 'Stopping…' : 'Stop scraper')
+                ->icon(Heroicon::OutlinedStop)
+                ->color('danger')
+                ->visible(fn (): bool => ScrapeRun::inProgress() !== null)
+                ->disabled(fn (): bool => ScrapeRun::inProgress()?->stop_requested_at !== null)
+                ->tooltip(fn (): ?string => ScrapeRun::inProgress()?->stop_requested_at
+                    ? 'The scraper stops within a few seconds. If it is already importing jobs, the import finishes first.'
+                    : null)
+                ->requiresConfirmation()
+                ->modalHeading(fn (): string => ScrapeRun::inProgress()?->status === ScrapeRunStatus::Queued ? 'Cancel the queued scrape?' : 'Stop the running scrape?')
+                ->modalDescription('Jobs it has fetched so far are thrown away and nothing is imported. If it is already importing jobs, the import finishes first. The daily scrape still runs as usual.')
+                ->modalSubmitActionLabel('Stop scrape')
+                ->action(function (): void {
+                    $run = ScrapeRun::inProgress();
+
+                    if ($run === null) {
+                        Notification::make()->info()->title('No scrape is running')->send();
+                    } else {
+                        $run->requestStop();
+
+                        Notification::make()
+                            ->success()
+                            ->title($run->status === ScrapeRunStatus::Stopped ? 'Scrape cancelled' : 'Stopping the scrape')
+                            ->body($run->status === ScrapeRunStatus::Running ? 'It stops within a few seconds.' : null)
+                            ->send();
+                    }
 
                     $this->redirect(static::getUrl());
                 }),

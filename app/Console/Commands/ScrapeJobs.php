@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -30,6 +31,11 @@ class ScrapeJobs extends Command
      * Held while a scrape runs, so a scheduled run and one an admin asked for never run at the same time.
      */
     public const LOCK = 'jobs:scrape';
+
+    /**
+     * How often a running scrape checks whether an admin asked it to stop.
+     */
+    private const STOP_CHECK_SECONDS = 3;
 
     public function handle(JobImporter $importer, JobFacets $facets): int
     {
@@ -92,14 +98,34 @@ class ScrapeJobs extends Command
         $this->info('Running scraper: '.implode(' ', $command));
 
         try {
-            $result = Process::timeout(config('jobscraper.timeout_seconds'))
+            $process = Process::timeout(config('jobscraper.timeout_seconds'))
                 ->env([
                     'PYTHONIOENCODING' => 'utf-8',
                     'PYTHONUNBUFFERED' => '1',
                     ...array_filter(config('jobscraper.api_keys'), fn (?string $key) => filled($key)),
                 ])
                 ->path(base_path())
-                ->run($command, fn (string $type, string $output) => $this->output->write($output));
+                ->start($command, fn (string $type, string $output) => $this->output->write($output));
+
+            while ($process->running()) {
+                $process->ensureNotTimedOut();
+
+                if ($run->stopWasRequested()) {
+                    $process->stop(10);
+                    $this->finishRun($run, ScrapeRunStatus::Stopped, [
+                        'sources' => $this->readReport($reportFile)['sites'],
+                        'error' => 'Stopped from the admin panel.',
+                    ]);
+                    File::delete([$outPrefix.'.json', $outPrefix.'.csv']);
+                    $this->warn('Scrape stopped from the admin panel.');
+
+                    return self::SUCCESS;
+                }
+
+                Sleep::for(self::STOP_CHECK_SECONDS)->seconds();
+            }
+
+            $result = $process->wait();
         } catch (Throwable $e) {
             $this->finishRun($run, ScrapeRunStatus::Failed, ['sources' => $this->readReport($reportFile)['sites'], 'error' => $e->getMessage()]);
             $this->error('Scraper did not finish: '.$e->getMessage());
