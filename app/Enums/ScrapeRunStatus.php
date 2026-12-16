@@ -11,6 +11,9 @@ enum ScrapeRunStatus: string
     case Succeeded = 'succeeded';
     case Failed = 'failed';
 
+    /** An admin stopped the run, or cancelled it before it started. */
+    case Stopped = 'stopped';
+
     public function label(): string
     {
         return match ($this) {
@@ -18,6 +21,7 @@ enum ScrapeRunStatus: string
             self::Running => 'Running',
             self::Succeeded => 'Succeeded',
             self::Failed => 'Failed',
+            self::Stopped => 'Stopped',
         };
     }
 
@@ -28,6 +32,7 @@ enum ScrapeRunStatus: string
             self::Running => 'info',
             self::Succeeded => 'success',
             self::Failed => 'danger',
+            self::Stopped => 'warning',
         };
     }
 }

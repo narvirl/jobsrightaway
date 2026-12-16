@@ -15,6 +15,7 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -215,11 +216,11 @@ class ScraperHealthTest extends TestCase
         $this->actingAsAdmin();
         $running = ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Running, 'started_at' => now()->subMinutes(5), 'finished_at' => null]);
 
-        Livewire::test(ScraperHealth::class)->assertActionDisabled('runScraper');
+        Livewire::test(ScraperHealth::class)->assertActionHidden('runScraper')->assertActionVisible('stopScraper');
 
         $running->update(['status' => ScrapeRunStatus::Queued]);
 
-        Livewire::test(ScraperHealth::class)->assertActionDisabled('runScraper');
+        Livewire::test(ScraperHealth::class)->assertActionHidden('runScraper')->assertActionVisible('stopScraper');
     }
 
     public function test_a_run_left_running_past_the_timeout_does_not_block_a_new_scrape(): void
@@ -228,7 +229,7 @@ class ScraperHealthTest extends TestCase
         config(['jobscraper.timeout_seconds' => 3600]);
         ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Running, 'started_at' => now()->subHours(3), 'finished_at' => null]);
 
-        Livewire::test(ScraperHealth::class)->assertActionEnabled('runScraper');
+        Livewire::test(ScraperHealth::class)->assertActionEnabled('runScraper')->assertActionHidden('stopScraper');
     }
 
     public function test_the_queued_scrape_runs_and_keeps_who_asked_for_it(): void
@@ -278,5 +279,61 @@ class ScraperHealthTest extends TestCase
         $this->assertSame(ScrapeRunStatus::Queued, $queued->refresh()->status);
 
         $lock->release();
+    }
+
+    public function test_an_admin_can_stop_a_running_scrape(): void
+    {
+        $this->actingAsAdmin();
+        $running = ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Running, 'started_at' => now()->subMinutes(5), 'finished_at' => null]);
+
+        Livewire::test(ScraperHealth::class)
+            ->callAction('stopScraper')
+            ->assertNotified('Stopping the scrape');
+
+        $this->assertNotNull($running->refresh()->stop_requested_at);
+        $this->assertSame(ScrapeRunStatus::Running, $running->status);
+
+        Livewire::test(ScraperHealth::class)->assertActionDisabled('stopScraper');
+    }
+
+    public function test_stopping_a_queued_scrape_cancels_it_before_it_starts(): void
+    {
+        Process::fake();
+        $this->actingAsAdmin();
+        $queued = ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Queued, 'finished_at' => null]);
+
+        Livewire::test(ScraperHealth::class)
+            ->callAction('stopScraper')
+            ->assertNotified('Scrape cancelled');
+
+        $this->assertSame(ScrapeRunStatus::Stopped, $queued->refresh()->status);
+        $this->assertNotNull($queued->finished_at);
+
+        $this->artisan('jobs:scrape', ['--queued' => true])->assertSuccessful();
+        Process::assertNothingRan();
+        Livewire::test(ScraperHealth::class)->assertActionVisible('runScraper');
+    }
+
+    public function test_the_scraper_process_is_stopped_when_an_admin_asks(): void
+    {
+        Sleep::fake();
+        $admin = User::factory()->create();
+        $run = ScrapeRun::factory()->create([
+            'status' => ScrapeRunStatus::Queued, 'requested_by_id' => $admin->id, 'finished_at' => null,
+            'sources' => null, 'jobs_found' => 0, 'created' => 0,
+        ]);
+        Process::fake(['*' => Process::describe()->output('Scraping ats ...')->runsFor(iterations: 100)]);
+        Sleep::whenFakingSleep(function () use ($run): void {
+            $run->newQuery()->whereKey($run->id)->update(['stop_requested_at' => now()]);
+        });
+
+        $this->artisan('jobs:scrape', ['--queued' => true])->assertSuccessful();
+
+        $run->refresh();
+        $this->assertSame(ScrapeRunStatus::Stopped, $run->status);
+        $this->assertSame('Stopped from the admin panel.', $run->error);
+        $this->assertNotNull($run->finished_at);
+        $this->assertSame(0, JobListing::count());
+        Sleep::assertSleptTimes(1);
     }
 }

@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `sources` maps a scraper site to its result, e.g. ['remoteok' => ['jobs' => 120, 'errors' => []]].
  */
 #[Fillable([
-    'status', 'requested_by_id', 'started_at', 'finished_at', 'exit_code', 'jobs_found',
+    'status', 'requested_by_id', 'started_at', 'finished_at', 'stop_requested_at', 'exit_code', 'jobs_found',
     'created', 'updated', 'skipped', 'expired', 'sources', 'error',
 ])]
 class ScrapeRun extends Model
@@ -37,6 +37,7 @@ class ScrapeRun extends Model
             'status' => ScrapeRunStatus::class,
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'stop_requested_at' => 'datetime',
             'exit_code' => 'integer',
             'jobs_found' => 'integer',
             'created' => 'integer',
@@ -91,6 +92,40 @@ class ScrapeRun extends Model
             ->update(['status' => ScrapeRunStatus::Running, 'started_at' => now()]);
 
         return $claimed === 1 ? $run->refresh() : null;
+    }
+
+    /**
+     * Stop this run from the admin panel. A queued run is cancelled at once; a running one is flagged, and
+     * `jobs:scrape` stops jobscraper.py the next time it checks (every few seconds).
+     */
+    public function requestStop(): void
+    {
+        if ($this->status === ScrapeRunStatus::Queued) {
+            $cancelled = static::query()
+                ->whereKey($this->getKey())
+                ->where('status', ScrapeRunStatus::Queued)
+                ->update(['status' => ScrapeRunStatus::Stopped, 'finished_at' => now(), 'stop_requested_at' => now(), 'error' => 'Cancelled before it started.']);
+
+            if ($cancelled === 1) {
+                $this->refresh();
+
+                return;
+            }
+
+            $this->refresh();
+        }
+
+        if ($this->status === ScrapeRunStatus::Running && $this->stop_requested_at === null) {
+            $this->forceFill(['stop_requested_at' => now()])->save();
+        }
+    }
+
+    /**
+     * Whether an admin asked for this run to stop. Reads the database, as the request comes from another process.
+     */
+    public function stopWasRequested(): bool
+    {
+        return static::query()->whereKey($this->getKey())->whereNotNull('stop_requested_at')->exists();
     }
 
     /**
