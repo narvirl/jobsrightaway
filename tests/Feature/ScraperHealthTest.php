@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\ScrapeJobs;
 use App\Enums\ScrapeRunStatus;
 use App\Filament\Pages\ScraperHealth;
 use App\Filament\Widgets\RecentScrapeRuns;
@@ -11,6 +12,7 @@ use App\Models\ScrapeRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Livewire\Livewire;
@@ -71,11 +73,13 @@ class ScraperHealthTest extends TestCase
         ];
     }
 
-    private function actingAsAdmin(): void
+    private function actingAsAdmin(): User
     {
         $admin = User::factory()->create();
         $admin->assignRole(Role::findOrCreate('admin'));
         $this->actingAs($admin);
+
+        return $admin;
     }
 
     public function test_a_scrape_records_jobs_per_site_failures_and_import_counts(): void
@@ -187,5 +191,92 @@ class ScraperHealthTest extends TestCase
     public function test_visitors_without_the_admin_role_cannot_open_the_health_page(): void
     {
         $this->actingAs(User::factory()->create())->get(ScraperHealth::getUrl())->assertForbidden();
+    }
+
+    public function test_an_admin_can_start_a_scrape_from_the_health_page(): void
+    {
+        Process::fake();
+        $admin = $this->actingAsAdmin();
+
+        Livewire::test(ScraperHealth::class)
+            ->assertActionEnabled('runScraper')
+            ->callAction('runScraper')
+            ->assertNotified('Scrape started');
+
+        $run = ScrapeRun::sole();
+        $this->assertSame(ScrapeRunStatus::Queued, $run->status);
+        $this->assertTrue($run->requestedBy->is($admin));
+        Process::assertRan(fn (PendingProcess $process): bool => str_contains((string) $process->command, 'artisan jobs:scrape --queued')
+            && str_ends_with((string) $process->command, '&'));
+    }
+
+    public function test_a_scrape_cannot_be_started_while_one_is_queued_or_running(): void
+    {
+        $this->actingAsAdmin();
+        $running = ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Running, 'started_at' => now()->subMinutes(5), 'finished_at' => null]);
+
+        Livewire::test(ScraperHealth::class)->assertActionDisabled('runScraper');
+
+        $running->update(['status' => ScrapeRunStatus::Queued]);
+
+        Livewire::test(ScraperHealth::class)->assertActionDisabled('runScraper');
+    }
+
+    public function test_a_run_left_running_past_the_timeout_does_not_block_a_new_scrape(): void
+    {
+        $this->actingAsAdmin();
+        config(['jobscraper.timeout_seconds' => 3600]);
+        ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Running, 'started_at' => now()->subHours(3), 'finished_at' => null]);
+
+        Livewire::test(ScraperHealth::class)->assertActionEnabled('runScraper');
+    }
+
+    public function test_the_queued_scrape_runs_and_keeps_who_asked_for_it(): void
+    {
+        $admin = User::factory()->create(['name' => 'Asha Admin']);
+        $run = ScrapeRun::factory()->create([
+            'status' => ScrapeRunStatus::Queued, 'requested_by_id' => $admin->id, 'started_at' => now()->subMinutes(2),
+            'finished_at' => null, 'sources' => null, 'jobs_found' => 0, 'created' => 0,
+        ]);
+        $this->fakeScraper([$this->scrapedRow('remoteok', 1)], ['remoteok' => ['jobs' => 1, 'errors' => []]]);
+
+        $this->artisan('jobs:scrape', ['--queued' => true])->assertSuccessful();
+
+        $run->refresh();
+        $this->assertSame(ScrapeRunStatus::Succeeded, $run->status);
+        $this->assertSame(1, $run->created);
+        $this->assertSame(1, ScrapeRun::count());
+        $this->assertSame(1, JobListing::count());
+
+        $this->actingAsAdmin();
+        Livewire::test(RecentScrapeRuns::class)->assertSee('Asha Admin');
+    }
+
+    public function test_checking_for_a_queued_scrape_does_nothing_when_none_was_asked_for(): void
+    {
+        Process::fake();
+        ScrapeRun::factory()->create();
+
+        $this->artisan('jobs:scrape', ['--queued' => true])->assertSuccessful();
+
+        Process::assertNothingRan();
+        $this->assertSame(1, ScrapeRun::count());
+    }
+
+    public function test_a_scrape_does_not_start_while_another_one_holds_the_lock(): void
+    {
+        Process::fake();
+        $queued = ScrapeRun::factory()->create(['status' => ScrapeRunStatus::Queued, 'finished_at' => null]);
+        $lock = Cache::lock(ScrapeJobs::LOCK, 60);
+        $lock->get();
+
+        $this->artisan('jobs:scrape')->assertSuccessful();
+        $this->artisan('jobs:scrape', ['--queued' => true])->assertSuccessful();
+
+        Process::assertNothingRan();
+        $this->assertSame(1, ScrapeRun::count());
+        $this->assertSame(ScrapeRunStatus::Queued, $queued->refresh()->status);
+
+        $lock->release();
     }
 }

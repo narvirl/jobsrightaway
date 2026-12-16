@@ -27,6 +27,10 @@ return [
 
     'script' => base_path('jobscraper.py'),
 
+    // PHP command line binary used to start a scrape from the admin panel in the background.
+    // The web server's own PHP binary is not a CLI one, so look for Hostinger's PHP 8.3 first.
+    'php' => env('JOBSCRAPER_PHP', is_executable('/opt/alt/php83/usr/bin/php') ? '/opt/alt/php83/usr/bin/php' : 'php'),
+
     'output_dir' => storage_path('app/private/scrapes'),
 
     // Fast, browser-free sources. Add naukri, foundit, indeed ... only if Playwright is installed on the server.
