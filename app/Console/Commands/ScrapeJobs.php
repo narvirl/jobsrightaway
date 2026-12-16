@@ -9,6 +9,7 @@ use App\Services\JobImporter;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -20,14 +21,50 @@ use Throwable;
     {--queries= : Comma separated search queries (empty = broad IT sweep)}
     {--location= : Location to search}
     {--pages= : Result pages per site/query}
-    {--no-import : Only scrape, do not import}')]
+    {--no-import : Only scrape, do not import}
+    {--queued : Only run a scrape an admin asked for from the scraper health page, if one is waiting}')]
 #[Description('Run jobscraper.py and import the results')]
 class ScrapeJobs extends Command
 {
+    /**
+     * Held while a scrape runs, so a scheduled run and one an admin asked for never run at the same time.
+     */
+    public const LOCK = 'jobs:scrape';
+
     public function handle(JobImporter $importer, JobFacets $facets): int
     {
-        $run = ScrapeRun::create(['status' => ScrapeRunStatus::Running, 'started_at' => now()]);
+        $lock = Cache::lock(self::LOCK, (int) config('jobscraper.timeout_seconds') + 900);
 
+        if (! $lock->get()) {
+            // A queued request simply waits for the next check once the current run is done.
+            if (! $this->option('queued')) {
+                $this->warn('Another scrape is still running, so this one was skipped.');
+            }
+
+            return self::SUCCESS;
+        }
+
+        try {
+            if ($this->option('queued')) {
+                $run = ScrapeRun::claimNextQueued();
+
+                if ($run === null) {
+                    return self::SUCCESS;
+                }
+
+                $this->info('Starting the scrape '.($run->requestedBy?->email ?? 'an admin').' asked for at '.$run->created_at->toDateTimeString().'.');
+            } else {
+                $run = ScrapeRun::create(['status' => ScrapeRunStatus::Running, 'started_at' => now()]);
+            }
+
+            return $this->scrape($run, $importer, $facets);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function scrape(ScrapeRun $run, JobImporter $importer, JobFacets $facets): int
+    {
         $outputDir = config('jobscraper.output_dir');
         File::ensureDirectoryExists($outputDir);
         $outPrefix = $outputDir.DIRECTORY_SEPARATOR.'jobs_'.now()->format('Ymd_His');

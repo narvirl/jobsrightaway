@@ -21,7 +21,8 @@ class RecentScrapeRuns extends TableWidget
     {
         return $table
             ->heading('Recent runs')
-            ->query(ScrapeRun::query()->latest('started_at')->latest('id'))
+            ->query(ScrapeRun::query()->with('requestedBy')->latest('started_at')->latest('id'))
+            ->poll(fn (): ?string => ScrapeRun::inProgress() !== null ? '15s' : null)
             ->defaultPaginationPageOption(10)
             ->columns([
                 TextColumn::make('started_at')
@@ -31,6 +32,9 @@ class RecentScrapeRuns extends TableWidget
                     ->badge()
                     ->formatStateUsing(fn (ScrapeRunStatus $state): string => $state->label())
                     ->color(fn (ScrapeRunStatus $state): string => $state->color()),
+                TextColumn::make('requested_by')
+                    ->label('Started by')
+                    ->state(fn (ScrapeRun $record): string => $record->requested_by_id ? ($record->requestedBy?->name ?? 'Admin') : 'Schedule'),
                 TextColumn::make('duration')
                     ->state(fn (ScrapeRun $record): ?string => $record->finished_at?->diffForHumans($record->started_at, syntax: true, short: true))
                     ->placeholder('—'),

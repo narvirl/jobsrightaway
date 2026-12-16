@@ -7,14 +7,18 @@ use Database\Factories\ScrapeRunFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One `jobs:scrape` run: how many jobs each scraper site returned, which sites failed, and what the import did.
  *
+ * A run an admin asks for from the scraper health page starts out queued, with `requested_by_id` set and
+ * `started_at` holding the time of the request, until `jobs:scrape --queued` picks it up.
+ *
  * `sources` maps a scraper site to its result, e.g. ['remoteok' => ['jobs' => 120, 'errors' => []]].
  */
 #[Fillable([
-    'status', 'started_at', 'finished_at', 'exit_code', 'jobs_found',
+    'status', 'requested_by_id', 'started_at', 'finished_at', 'exit_code', 'jobs_found',
     'created', 'updated', 'skipped', 'expired', 'sources', 'error',
 ])]
 class ScrapeRun extends Model
@@ -41,6 +45,52 @@ class ScrapeRun extends Model
             'expired' => 'integer',
             'sources' => 'array',
         ];
+    }
+
+    /**
+     * The admin who asked for this run; null for scheduled runs.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function requestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by_id');
+    }
+
+    /**
+     * The run that is queued or still running, if any. A run left "running" past the scraper timeout is ignored:
+     * its process was killed before it could record how it ended.
+     */
+    public static function inProgress(): ?self
+    {
+        $staleAfter = now()->subSeconds((int) config('jobscraper.timeout_seconds') + 900);
+
+        return static::query()
+            ->where(fn ($query) => $query
+                ->where('status', ScrapeRunStatus::Queued)
+                ->orWhere(fn ($query) => $query->where('status', ScrapeRunStatus::Running)->where('started_at', '>=', $staleAfter)))
+            ->latest('started_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Take the oldest queued run and mark it running. Only one process can claim a given run.
+     */
+    public static function claimNextQueued(): ?self
+    {
+        $run = static::query()->where('status', ScrapeRunStatus::Queued)->oldest('id')->first();
+
+        if ($run === null) {
+            return null;
+        }
+
+        $claimed = static::query()
+            ->whereKey($run->getKey())
+            ->where('status', ScrapeRunStatus::Queued)
+            ->update(['status' => ScrapeRunStatus::Running, 'started_at' => now()]);
+
+        return $claimed === 1 ? $run->refresh() : null;
     }
 
     /**

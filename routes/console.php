@@ -12,6 +12,13 @@ Schedule::command('jobs:scrape')
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/scraper.log'));
 
+// A scrape an admin asked for on the scraper health page. The page also starts it straight away when the
+// server allows background processes; this catches it otherwise, at the next cron run.
+Schedule::command('jobs:scrape --queued')
+    ->everyMinute()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/scraper.log'));
+
 // Job alert emails go out after the morning scrape has landed.
 Schedule::command('alerts:send daily')
     ->dailyAt(config('jobscraper.alerts_at'))

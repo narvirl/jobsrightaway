@@ -2,10 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\ScrapeRunStatus;
 use App\Filament\Widgets\RecentScrapeRuns;
 use App\Filament\Widgets\ScraperRunStats;
 use App\Models\ScrapeRun;
+use App\Services\ScraperLauncher;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -17,6 +21,7 @@ use Filament\Tables\Table;
 
 /**
  * How the last `jobs:scrape` run went: jobs per scraper site, and which sites failed or came back empty.
+ * Admins can also start a scrape here instead of waiting for the daily one.
  */
 class ScraperHealth extends Page implements HasTable
 {
@@ -45,6 +50,44 @@ class ScraperHealth extends Page implements HasTable
     public static function getNavigationBadgeTooltip(): ?string
     {
         return 'Sites that failed or found no jobs in the last run';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('runScraper')
+                ->label('Run scraper now')
+                ->icon(Heroicon::OutlinedPlay)
+                ->disabled(fn (): bool => ScrapeRun::inProgress() !== null)
+                ->tooltip(fn (): ?string => match (ScrapeRun::inProgress()?->status) {
+                    ScrapeRunStatus::Queued => 'A scrape is queued and will start shortly',
+                    ScrapeRunStatus::Running => 'A scrape is running now',
+                    default => null,
+                })
+                ->requiresConfirmation()
+                ->modalHeading('Run the scraper now?')
+                ->modalDescription('This fetches jobs from every source and imports them, the same as the daily run. It takes a while, often an hour or more. You can leave this page; the results show up here when it is done.')
+                ->modalSubmitActionLabel('Start scrape')
+                ->action(function (ScraperLauncher $launcher): void {
+                    if (ScrapeRun::inProgress() !== null) {
+                        Notification::make()->warning()->title('A scrape is already queued or running')->send();
+
+                        return;
+                    }
+
+                    $started = $launcher->request(auth()->user())['started'];
+
+                    Notification::make()
+                        ->success()
+                        ->title($started ? 'Scrape started' : 'Scrape queued')
+                        ->body($started
+                            ? 'It runs in the background. This page updates while it runs.'
+                            : 'It starts at the next scheduler run (the server cron).')
+                        ->send();
+
+                    $this->redirect(static::getUrl());
+                }),
+        ];
     }
 
     protected function getHeaderWidgets(): array

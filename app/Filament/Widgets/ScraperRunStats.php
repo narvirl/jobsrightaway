@@ -17,6 +17,11 @@ class ScraperRunStats extends StatsOverviewWidget
 
     protected ?string $pollingInterval = null;
 
+    protected function getPollingInterval(): ?string
+    {
+        return ScrapeRun::inProgress() !== null ? '15s' : null;
+    }
+
     /**
      * @return array<Stat>
      */
