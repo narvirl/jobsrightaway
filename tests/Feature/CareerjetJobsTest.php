@@ -27,6 +27,8 @@ class CareerjetJobsTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertSee('Sponsored · via Careerjet')
+            ->assertSee('Jobs by Careerjet')
+            ->assertSee('href="https://www.careerjet.com"', false)
             ->assertSee('Flutter Developer')
             ->assertSee('href="https://jobviewtrack.com/abc"', false)
             ->assertSee('rel="sponsored nofollow noopener"', false)

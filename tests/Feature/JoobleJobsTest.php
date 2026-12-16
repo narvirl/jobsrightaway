@@ -30,6 +30,8 @@ class JoobleJobsTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Sponsored · via Jooble')
+            ->assertSee('Jobs by Jooble')
+            ->assertSee('href="https://jooble.org"', false)
             ->assertSee('Flutter Developer')
             ->assertSee('href="https://in.jooble.org/desc/123"', false)
             ->assertSee('rel="sponsored nofollow noopener"', false)
