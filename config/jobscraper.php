@@ -32,7 +32,7 @@ return [
     // Fast, browser-free sources. Add naukri, foundit, indeed ... only if Playwright is installed on the server.
     // Naukri, NaukriGulf, Indeed, SimplyHired, Wellfound and LinkedIn are left out on purpose: their terms forbid
     // automated access and they block bots. Adzuna, Jooble and Michael Page bring in jobs from other countries.
-    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble,builtin,instahyre,shine,michaelpage'),
+    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble,builtin,instahyre,shine,michaelpage,workingnomads,arbeitsagentur'),
 
     // Adzuna API countries, comma separated (in,gb,us,sg,au,ca,de,nl,...). The first gets every page, the rest page 1.
     'adzuna_countries' => env('JOBSCRAPER_ADZUNA_COUNTRIES', 'in'),
@@ -48,8 +48,8 @@ return [
     // Jooble locations searched for every query (when no location is set), comma separated.
     'jooble_locations' => env('JOBSCRAPER_JOOBLE_LOCATIONS', 'India,United Arab Emirates'),
 
-    // Michael Page country sites by domain ending: co.in (India), ae (UAE), co.uk, com.sg, com.au, com (USA), ca ...
-    'michaelpage_sites' => env('JOBSCRAPER_MICHAELPAGE_SITES', 'co.in,ae,co.uk,com.sg'),
+    // Michael Page English-language country sites by domain ending: co.in (India), ae (UAE), co.uk, com (USA), ca ...
+    'michaelpage_sites' => env('JOBSCRAPER_MICHAELPAGE_SITES', 'co.in,ae,co.uk,com.sg,com.au,com,ca,com.hk,com.my,ie,co.nz'),
 
     // Searched first on every run, then the broad IT sweep. Comma separated.
     'priority_queries' => env('JOBSCRAPER_PRIORITY_QUERIES', 'flutter developer,mobile developer,android developer,ios developer,react native developer,ai engineer,machine learning engineer,generative ai,engineering manager,product manager,project manager,technical lead'),
@@ -65,12 +65,15 @@ return [
         'ADZUNA_APP_ID' => env('ADZUNA_APP_ID'),
         'ADZUNA_APP_KEY' => env('ADZUNA_APP_KEY'),
         'JOOBLE_API_KEY' => env('JOOBLE_API_KEY'),
+        // Extra free Jooble keys, one per country site: "ae=KEY,uk=KEY,us=KEY" (each has its own 100 calls a day).
+        'JOOBLE_COUNTRY_KEYS' => env('JOOBLE_COUNTRY_KEYS'),
         'JSEARCH_API_KEY' => env('JSEARCH_API_KEY'),
     ],
 
     'pages' => (int) env('JOBSCRAPER_PAGES', 2),
 
-    'timeout_seconds' => (int) env('JOBSCRAPER_TIMEOUT', 3600),
+    // More countries make the run longer; the daily cron starts it at 03:00 UTC.
+    'timeout_seconds' => (int) env('JOBSCRAPER_TIMEOUT', 7200),
 
     'daily_at' => env('JOBSCRAPER_DAILY_AT', '03:00'),
 

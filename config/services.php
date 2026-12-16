@@ -44,7 +44,7 @@ return [
     'careerjet' => [
         // Publisher API key from https://www.careerjet.com/partners/ — the Careerjet box stays hidden without it.
         'key' => env('CAREERJET_API_KEY'),
-        // Default Careerjet site (en_IN, en_AE, en_GB ...). Gulf locations pick their own site.
+        // Default Careerjet site (en_IN, en_AE, en_GB ...). A searched place picks its own country's site.
         'locale' => env('CAREERJET_LOCALE', 'en_IN'),
         'keywords' => env('CAREERJET_DEFAULT_KEYWORDS', 'software developer'),
         'location' => env('CAREERJET_DEFAULT_LOCATION', 'India'),

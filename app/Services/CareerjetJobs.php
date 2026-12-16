@@ -16,16 +16,71 @@ use Throwable;
 class CareerjetJobs
 {
     /**
-     * Careerjet locales chosen by words in the searched location; anything else uses the default locale.
+     * Careerjet country sites chosen by words in the searched location; anything else uses the default locale.
+     * Checked in order, so specific places come before words that other names contain.
      *
      * @var array<string, list<string>>
      */
-    private const GULF_LOCALES = [
+    private const LOCALES = [
         'en_AE' => ['uae', 'emirates', 'dubai', 'abu dhabi', 'sharjah', 'ajman'],
         'en_SA' => ['saudi', 'riyadh', 'jeddah', 'dammam', 'ksa'],
         'en_QA' => ['qatar', 'doha'],
         'en_KW' => ['kuwait'],
         'en_OM' => ['oman', 'muscat'],
+        'en_IN' => ['india', 'bengaluru', 'bangalore', 'mumbai', 'delhi', 'hyderabad', 'pune', 'chennai', 'kolkata', 'gurgaon', 'gurugram', 'noida'],
+        'en_PK' => ['pakistan', 'karachi', 'lahore', 'islamabad'],
+        'en_BD' => ['bangladesh', 'dhaka'],
+        'en_SG' => ['singapore'],
+        'en_MY' => ['malaysia', 'kuala lumpur'],
+        'en_PH' => ['philippines', 'manila', 'cebu'],
+        'en_HK' => ['hong kong'],
+        'en_TW' => ['taiwan', 'taipei'],
+        'en_VN' => ['vietnam', 'ho chi minh', 'hanoi'],
+        'en_CN' => ['china', 'shanghai', 'beijing', 'shenzhen'],
+        'ja_JP' => ['japan', 'tokyo', 'osaka'],
+        'ko_KR' => ['korea', 'seoul'],
+        'en_AU' => ['australia', 'sydney', 'melbourne', 'brisbane', 'perth'],
+        'en_NZ' => ['new zealand', 'auckland', 'wellington'],
+        'en_ZA' => ['south africa', 'johannesburg', 'cape town', 'pretoria', 'durban'],
+        'fr_MA' => ['morocco', 'casablanca', 'rabat'],
+        'en_IE' => ['ireland', 'dublin'],
+        'en_GB' => ['united kingdom', 'england', 'scotland', 'wales', 'london', 'manchester', 'birmingham', 'edinburgh', 'uk'],
+        'en_CA' => ['canada', 'toronto', 'vancouver', 'montreal', 'calgary', 'ottawa'],
+        'en_US' => ['united states', 'usa', 'new york', 'san francisco', 'seattle', 'austin', 'boston', 'chicago', 'los angeles'],
+        'es_MX' => ['mexico', 'méxico', 'guadalajara', 'monterrey'],
+        'pt_BR' => ['brazil', 'brasil', 'são paulo', 'sao paulo', 'rio de janeiro'],
+        'es_AR' => ['argentina', 'buenos aires'],
+        'es_CL' => ['chile', 'santiago'],
+        'es_CO' => ['colombia', 'bogota', 'bogotá', 'medellin'],
+        'es_PE' => ['peru', 'perú', 'lima'],
+        'de_DE' => ['germany', 'deutschland', 'berlin', 'munich', 'münchen', 'hamburg', 'frankfurt'],
+        'de_AT' => ['austria', 'vienna', 'wien'],
+        'de_CH' => ['switzerland', 'zurich', 'zürich', 'geneva', 'basel'],
+        'fr_FR' => ['france', 'paris', 'lyon'],
+        'nl_NL' => ['netherlands', 'amsterdam', 'rotterdam'],
+        'nl_BE' => ['belgium', 'brussels', 'antwerp'],
+        'es_ES' => ['spain', 'madrid', 'barcelona'],
+        'pt_PT' => ['portugal', 'lisbon', 'porto'],
+        'it_IT' => ['italy', 'milan', 'rome'],
+        'pl_PL' => ['poland', 'warsaw', 'krakow', 'kraków'],
+        'sv_SE' => ['sweden', 'stockholm'],
+        'da_DK' => ['denmark', 'copenhagen'],
+        'no_NO' => ['norway', 'oslo'],
+        'fi_FI' => ['finland', 'helsinki'],
+        'cs_CZ' => ['czech', 'prague'],
+        'hu_HU' => ['hungary', 'budapest'],
+        'tr_TR' => ['turkey', 'türkiye', 'istanbul', 'ankara'],
+        'uk_UA' => ['ukraine', 'kyiv', 'kiev'],
+    ];
+
+    /**
+     * Searches that name only a country (or a word like "remote") go country-wide on that country's site.
+     *
+     * @var list<string>
+     */
+    private const COUNTRY_WIDE = [
+        'india', 'uae', 'united arab emirates', 'saudi arabia', 'qatar', 'kuwait', 'oman', 'remote', 'worldwide',
+        'united kingdom', 'uk', 'usa', 'united states', 'canada', 'australia', 'germany', 'singapore',
     ];
 
     public function isEnabled(): bool
@@ -63,8 +118,8 @@ class CareerjetJobs
     {
         $location = Str::lower($location);
 
-        foreach (self::GULF_LOCALES as $locale => $words) {
-            if (Str::contains($location, $words)) {
+        foreach (self::LOCALES as $locale => $words) {
+            if (collect($words)->contains(fn (string $word): bool => preg_match('/\\b'.preg_quote($word, '/').'\\b/u', $location) === 1)) {
                 return $locale;
             }
         }
@@ -77,7 +132,7 @@ class CareerjetJobs
      */
     private function fetch(string $keywords, string $location, string $locale, string $visitorIp, string $visitorAgent): ?array
     {
-        $countryWide = in_array($location, ['india', 'uae', 'united arab emirates', 'saudi arabia', 'qatar', 'kuwait', 'oman'], true);
+        $countryWide = in_array($location, self::COUNTRY_WIDE, true);
 
         try {
             $response = Http::timeout(5)
