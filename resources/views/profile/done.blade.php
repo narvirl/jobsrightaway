@@ -3,10 +3,7 @@
         <div class="bg-grid absolute inset-0"></div>
         <div class="animate-float absolute -top-32 left-1/3 size-[30rem] rounded-full bg-lime-accent/20 blur-[120px]"></div>
         <div class="container-page relative text-center">
-            @if ($job)
-                <div class="flex justify-center"><x-journey :current="4" dark /></div>
-            @endif
-            <p class="mt-10 text-6xl" aria-hidden="true">🎉</p>
+            <p class="text-6xl" aria-hidden="true">🎉</p>
             <h1 class="mt-4 text-4xl font-extrabold sm:text-5xl">You’re all set, {{ \Illuminate\Support\Str::of($profile->full_name)->before(' ') }}!</h1>
             <p class="mx-auto mt-3 max-w-xl text-white/60">
                 @if ($profile->alerts_consent && $profile->alert_frequency !== 'never')
@@ -14,7 +11,7 @@
                 @else
                     Your profile is saved.
                 @endif
-                @if ($job) Last step: send your application on {{ $job->company }}’s site. @endif
+                @if ($job) Next, send your application on {{ $job->company }}’s site. @endif
             </p>
             @if ($job)
                 <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" class="btn-lime mt-8 px-10 py-4 text-lg">Apply on {{ $job->company }}’s site ↗</a>
