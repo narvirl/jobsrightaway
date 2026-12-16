@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Schedule;
 */
 Schedule::command('jobs:scrape')
     ->dailyAt(config('jobscraper.daily_at'))
+    ->timezone(config('jobscraper.timezone'))
     ->withoutOverlapping(180)
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/scraper.log'));

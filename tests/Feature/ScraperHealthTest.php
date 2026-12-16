@@ -10,8 +10,11 @@ use App\Filament\Widgets\ScraperRunStats;
 use App\Models\JobListing;
 use App\Models\ScrapeRun;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -335,5 +338,20 @@ class ScraperHealthTest extends TestCase
         $this->assertNotNull($run->finished_at);
         $this->assertSame(0, JobListing::count());
         Sleep::assertSleptTimes(1);
+    }
+
+    public function test_the_daily_scrape_runs_at_half_past_one_india_time_on_a_whole_utc_hour(): void
+    {
+        $scrape = collect(app(Schedule::class)->events())
+            ->first(fn (Event $event): bool => str_ends_with($event->command, "'artisan' jobs:scrape"));
+
+        $this->assertSame('30 1 * * *', $scrape->expression);
+        $this->assertSame('Asia/Kolkata', $scrape->timezone);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-16 20:00:00', 'UTC'));
+        $this->assertTrue($scrape->isDue($this->app));
+
+        Carbon::setTestNow(Carbon::parse('2026-12-17 03:00:00', 'UTC'));
+        $this->assertFalse($scrape->isDue($this->app));
     }
 }
