@@ -47,6 +47,7 @@ class ScrapeJobs extends Command
             '--adzuna-country', (string) config('jobscraper.adzuna_countries'),
             '--adzuna-max-calls', (string) config('jobscraper.adzuna_max_calls'),
             '--jooble-max-calls', (string) config('jobscraper.jooble_max_calls'),
+            '--jooble-locations', (string) config('jobscraper.jooble_locations'),
             '--michaelpage-tld', (string) config('jobscraper.michaelpage_sites'),
             ...($location ? ['-l', $location] : []),
         ];

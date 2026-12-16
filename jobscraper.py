@@ -531,6 +531,8 @@ clickhouse motherduck turso
 vanta drata secureframe
 modern-treasury mercury column treasury-prime
 acme-corp thoughtworks
+careem tabby tamara ziina foodics propertyfinder qlub deriv kitopi sarwa baraka huspy
+yassir bayzat salla lean tarabut unifonic nymcard pureharvest stake sary rewaa zid
 """.split()
 
 
@@ -543,6 +545,8 @@ def scrape_ats(f, a):
     for slug in dict.fromkeys(slugs):
         got = []
         d = getj(f, f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true")
+        if d is None:  # boards hosted in Greenhouse's EU region (e.g. tamara) only answer there
+            d = getj(f, f"https://boards-api.eu.greenhouse.io/v1/boards/{slug}/jobs?content=true")
         for j in (d or {}).get("jobs", []):
             got.append(Job("ats:greenhouse", clean(j.get("title")), slug, (j.get("location") or {}).get("name", ""),
                            j.get("absolute_url", ""), j.get("updated_at", ""), description=strip_html(j.get("content"))))
@@ -1047,27 +1051,29 @@ def scrape_jooble(f, a):
         print("  [jooble] set JOOBLE_API_KEY (free at jooble.org/api/about) to enable")
         return []
     jobs = []
-    for p in range(1, a.jooble_pages + 1):
-        if not take_call(a, "jooble"):
-            break
-        try:
-            # Jooble returns ~20 jobs a page by default; ask for more per call to get more out of the daily quota.
-            r = f.session.post(f"https://jooble.org/api/{key}", timeout=30,
-                               json={"keywords": a.query, "location": a.location or "India", "page": p,
-                                     "ResultOnPage": a.jooble_per_page})
-        except requests.RequestException as e:
-            site_error(a, f"q={a.query}: {str(e)[:150]}")
-            break
-        if r.status_code != 200:
-            site_error(a, f"q={a.query}: HTTP {r.status_code}")
-            break
-        rows = r.json().get("jobs", [])
-        for j in rows:
-            jobs.append(Job("jooble", clean(j.get("title")), clean(j.get("company")), clean(j.get("location")),
-                            j.get("link", ""), (j.get("updated") or "")[:10], clean(j.get("salary")),
-                            description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
-        if len(rows) < a.jooble_per_page:
-            break
+    locations = [a.location] if a.location else [l.strip() for l in a.jooble_locations.split(",") if l.strip()]
+    for location in locations or ["India"]:
+        for p in range(1, a.jooble_pages + 1):
+            if not take_call(a, "jooble"):
+                return jobs
+            try:
+                # Jooble returns ~20 jobs a page by default; ask for more per call to get more out of the daily quota.
+                r = f.session.post(f"https://jooble.org/api/{key}", timeout=30,
+                                   json={"keywords": a.query, "location": location, "page": p,
+                                         "ResultOnPage": a.jooble_per_page})
+            except requests.RequestException as e:
+                site_error(a, f"{location} q={a.query}: {str(e)[:150]}")
+                break
+            if r.status_code != 200:
+                site_error(a, f"{location} q={a.query}: HTTP {r.status_code}")
+                break
+            rows = r.json().get("jobs", [])
+            for j in rows:
+                jobs.append(Job("jooble", clean(j.get("title")), clean(j.get("company")), clean(j.get("location")),
+                                j.get("link", ""), (j.get("updated") or "")[:10], clean(j.get("salary")),
+                                description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
+            if len(rows) < a.jooble_per_page:
+                break
     return jobs
 
 
@@ -1257,10 +1263,12 @@ def main():
     ap.add_argument("--greenhouse-boards", default="", help="slugs for the greenhouse-only scraper")
     ap.add_argument("--adzuna-country", default="in", help="comma list of Adzuna countries: " + ",".join(ADZUNA_COUNTRIES))
     ap.add_argument("--adzuna-max-calls", type=int, default=100, help="Adzuna API calls per run (0 = no limit)")
-    ap.add_argument("--jooble-max-calls", type=int, default=20,
+    ap.add_argument("--jooble-max-calls", type=int, default=40,
                     help="Jooble API calls per run (0 = no limit); the key's 100/day is shared with the site's sponsored jobs")
     ap.add_argument("--jooble-per-page", type=int, default=100, help="jobs asked for per Jooble API call")
     ap.add_argument("--jooble-pages", type=int, default=1, help="Jooble pages per query (each page is one API call)")
+    ap.add_argument("--jooble-locations", default="India,United Arab Emirates",
+                    help="Jooble locations searched for every query when -l is not given")
     ap.add_argument("--indeed-domain", default="in.indeed.com")
     ap.add_argument("--michaelpage-tld", default="co.in",
                     help="comma list of Michael Page country sites: " + ",".join(MICHAELPAGE_SITES))

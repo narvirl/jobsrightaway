@@ -42,8 +42,11 @@ return [
 
     // Most Jooble API calls per scrape. The key's 100 calls a day are shared with the sponsored jobs
     // (services.jooble.daily_limit), so keep the two together at or under 100.
-    // One call per query (100 jobs each) covers the 20 daily queries.
-    'jooble_max_calls' => (int) env('JOBSCRAPER_JOOBLE_MAX_CALLS', 20),
+    // One call per query and location (100 jobs each): 20 queries x India and the UAE.
+    'jooble_max_calls' => (int) env('JOBSCRAPER_JOOBLE_MAX_CALLS', 40),
+
+    // Jooble locations searched for every query (when no location is set), comma separated.
+    'jooble_locations' => env('JOBSCRAPER_JOOBLE_LOCATIONS', 'India,United Arab Emirates'),
 
     // Michael Page country sites by domain ending: co.in (India), ae (UAE), co.uk, com.sg, com.au, com (USA), ca ...
     'michaelpage_sites' => env('JOBSCRAPER_MICHAELPAGE_SITES', 'co.in,ae,co.uk,com.sg'),

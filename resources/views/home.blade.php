@@ -204,6 +204,7 @@
                 </ul>
             </div>
             <x-sponsored-jobs />
+            <x-careerjet-jobs location="United Arab Emirates" />
             <div class="lg:sticky lg:top-24">
                 <x-ad-slot placement="sidebar" />
             </div>

@@ -37,8 +37,18 @@ return [
         'keywords' => env('JOOBLE_DEFAULT_KEYWORDS', 'software developer'),
         'location' => env('JOOBLE_DEFAULT_LOCATION', 'India'),
         // Jooble allows 100 requests a day per key; stay under it together with jobscraper.jooble_max_calls.
-        'daily_limit' => (int) env('JOOBLE_DAILY_LIMIT', 80),
+        'daily_limit' => (int) env('JOOBLE_DAILY_LIMIT', 60),
         'cache_minutes' => (int) env('JOOBLE_CACHE_MINUTES', 360),
+    ],
+
+    'careerjet' => [
+        // Publisher API key from https://www.careerjet.com/partners/ — the Careerjet box stays hidden without it.
+        'key' => env('CAREERJET_API_KEY'),
+        // Default Careerjet site (en_IN, en_AE, en_GB ...). Gulf locations pick their own site.
+        'locale' => env('CAREERJET_LOCALE', 'en_IN'),
+        'keywords' => env('CAREERJET_DEFAULT_KEYWORDS', 'software developer'),
+        'location' => env('CAREERJET_DEFAULT_LOCATION', 'India'),
+        'cache_minutes' => (int) env('CAREERJET_CACHE_MINUTES', 360),
     ],
 
     'google_analytics' => [
