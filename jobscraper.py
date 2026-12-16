@@ -349,22 +349,30 @@ def scrape_michaelpage(f, a):
     """Michael Page keyword pages (/jobs/<keyword>) on each country site. Plain HTML, no browser:
     robots.txt allows these pages (it only blocks /search/ and deep facet URLs)."""
     jobs = []
+    failures = a.__dict__.setdefault("michaelpage_failures", {})
     for tld in [t.strip() for t in a.michaelpage_tld.split(",") if t.strip()]:
+        if failures.get(tld, 0) >= 2:
+            continue  # this country site already failed twice in this run
         base = f"https://www.michaelpage.{tld}"
         country = MICHAELPAGE_SITES.get(tld, "")
         seen = set()
         for p in range(a.michaelpage_pages):
             url = f"{base}/jobs/{slugify(a.query)}" + (f"?page={p}" if p else "")
             try:
-                resp = f.session.get(url, timeout=30)
+                resp = f.session.get(url, timeout=45)
             except requests.RequestException as e:
-                site_error(a, f"{tld} q={a.query}: {str(e)[:150]}")
+                failures[tld] = failures.get(tld, 0) + 1
+                site_error(a, f"{tld} q={a.query}: {type(e).__name__}"
+                              + (" (skipped for the rest of this run)" if failures[tld] >= 2 else ""))
                 break
             if resp.status_code == 404:
                 break
             if resp.status_code != 200:
-                site_error(a, f"{tld} q={a.query}: HTTP {resp.status_code}")
+                failures[tld] = failures.get(tld, 0) + 1
+                site_error(a, f"{tld} q={a.query}: HTTP {resp.status_code}"
+                              + (" (skipped for the rest of this run)" if failures[tld] >= 2 else ""))
                 break
+            failures[tld] = 0
             found = [j for j in michaelpage_cards(BeautifulSoup(resp.text, "html.parser"), base, country)
                      if j.url not in seen]
             if not found:
@@ -641,23 +649,6 @@ def scrape_himalayas(f, a):
                                 description=strip_html(j.get("description")) or clean(j.get("excerpt")),
                                 job_type=clean(j.get("employmentType")), tags=", ".join(j.get("categories") or [])))
         time.sleep(0.5)
-    return jobs
-
-
-def scrape_themuse(f, a):
-    jobs = []
-    for cat in ["Software Engineering", "Data and Analytics", "Data Science", "IT", "Computer and IT", "QA"]:
-        for p in range(1, a.pages + 1):
-            d = getj(f, f"https://www.themuse.com/api/public/jobs?category={quote(cat)}&page={p}")
-            if not d or not d.get("results"):
-                break
-            for j in d["results"]:
-                if want(a, j.get("name")):
-                    jobs.append(Job("themuse", clean(j.get("name")), (j.get("company") or {}).get("name", ""),
-                                    ", ".join(l.get("name", "") for l in j.get("locations", [])),
-                                    (j.get("refs") or {}).get("landing_page", ""), (j.get("publication_date") or "")[:10],
-                                    description=strip_html(j.get("contents")),
-                                    tags=", ".join(c.get("name", "") for c in j.get("categories", []))))
     return jobs
 
 
@@ -1074,17 +1065,21 @@ def _jooble_searches(a):
     """(host, key, location, budget) for the main key and every country key in JOOBLE_COUNTRY_KEYS."""
     import os
     searches = []
-    key = os.getenv("JOOBLE_API_KEY")
-    if key:
-        locations = [a.location] if a.location else [l.strip() for l in a.jooble_locations.split(",") if l.strip()]
-        searches += [("jooble.org", key, location, "jooble") for location in locations or ["India"]]
-    # JOOBLE_COUNTRY_KEYS="ae=KEY,uk=KEY": a free key per Jooble country site, each with its own 100 calls a day.
+    # JOOBLE_COUNTRY_KEYS="in=KEY,ae=KEY": a free key per Jooble country site, each with its own 100 calls a day.
     for pair in (os.getenv("JOOBLE_COUNTRY_KEYS") or "").split(","):
         cc, _, ckey = pair.strip().partition("=")
         cc, ckey = cc.strip().lower(), ckey.strip()
         if cc and ckey:
             a.call_budget.setdefault(f"jooble:{cc}", a.jooble_country_max_calls)
             searches.append((f"{cc}.jooble.org", ckey, JOOBLE_COUNTRIES.get(cc, cc.upper()), f"jooble:{cc}"))
+    covered = {location.lower() for _, _, location, _ in searches}
+    key = os.getenv("JOOBLE_API_KEY")
+    if key:
+        # The jooble.org key is shared with the site's sponsored jobs box, so it only searches places
+        # that no country key covers.
+        locations = [a.location] if a.location else [l.strip() for l in a.jooble_locations.split(",") if l.strip()]
+        searches += [("jooble.org", key, location, "jooble") for location in locations or ["India"]
+                     if location.lower() not in covered]
     return searches
 
 
@@ -1106,6 +1101,11 @@ def scrape_jooble(f, a):
             except requests.RequestException as e:
                 site_error(a, f"{host} {location} q={a.query}: {str(e).replace(key, '***')[:150]}")
                 break
+            if r.status_code == 429:
+                # This key's daily quota is used up: stop calling it for the rest of the run.
+                a.call_budget[budget] = 0
+                site_error(a, f"{host}: daily API quota used up (HTTP 429), skipped for the rest of this run")
+                break
             if r.status_code != 200:
                 site_error(a, f"{host} {location} q={a.query}: HTTP {r.status_code}")
                 break
@@ -1116,62 +1116,6 @@ def scrape_jooble(f, a):
                                 description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
             if len(rows) < a.jooble_per_page:
                 break
-    return jobs
-
-
-def _job_rows(d):
-    """The first list of job-looking dicts in a JSON answer, wherever the API version puts it."""
-    if isinstance(d, list):
-        if d and isinstance(d[0], dict) and any(k in d[0] for k in ("titel", "stellenangebotsTitel", "beruf", "refnr", "referenznummer")):
-            return d
-        for v in d:
-            rows = _job_rows(v)
-            if rows:
-                return rows
-    elif isinstance(d, dict):
-        for v in d.values():
-            rows = _job_rows(v)
-            if rows:
-                return rows
-    return []
-
-
-def scrape_arbeitsagentur(f, a):
-    """Germany's Federal Employment Agency job search (public API of arbeitsagentur.de, documented at bund.dev)."""
-    jobs = []
-    for p in range(1, a.pages + 1):
-        rows, answered = [], []
-        for version in ("v6", "v4"):
-            d = getj(f, f"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/{version}/jobs",
-                     params={"was": a.query, "angebotsart": 1, "page": p, "size": 50},
-                     headers={"X-API-Key": "jobboerse-jobsuche"})
-            if d is None:
-                continue
-            answered.append(f"{version}: {', '.join(list(d)[:6]) if isinstance(d, dict) else type(d).__name__}")
-            rows = _job_rows(d)
-            if rows:
-                break
-        if not answered:
-            site_error(a, f"q={a.query}: no answer from the Jobsuche API")
-            break
-        if not rows and p == 1 and a.query == a.queries[0]:
-            # Log the answer's shape once, so the health page shows what changed.
-            site_error(a, f"q={a.query}: no jobs in the answer ({'; '.join(answered)})")
-        for j in rows:
-            ref = j.get("refnr") or j.get("referenznummer") or ""
-            place = j.get("arbeitsort") or {}
-            if isinstance(place, list):
-                place = place[0] if place else {}
-            company = j.get("arbeitgeber")
-            if isinstance(company, dict):
-                company = company.get("name", "")
-            url = j.get("externeUrl") or (f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}" if ref else "")
-            jobs.append(Job("arbeitsagentur", clean(j.get("titel") or j.get("stellenangebotsTitel") or j.get("beruf")),
-                            clean(company), ", ".join(filter(None, [clean(place.get("ort")), "Germany"])),
-                            url, (j.get("aktuelleVeroeffentlichungsdatum") or j.get("eintrittsdatum") or "")[:10]))
-        if len(rows) < 50:
-            break
-        f.polite()
     return jobs
 
 
@@ -1213,30 +1157,6 @@ def scrape_builtin(f, a):
                             urljoin("https://builtin.com", link.get("href", "")), clean(date.get_text()) if date else "",
                             attrs.get("fa-sack-dollar", ""), attrs.get("fa-trophy", ""),
                             clean(desc.get_text(" ")) if desc else "", tags=", ".join(dict.fromkeys(skills))[:500]))
-        f.polite()
-    return jobs
-
-
-# words that are not Instahyre skills - "flutter developer" -> "flutter"
-_GENERIC_WORDS = re.compile(r"\b(developer|developers|engineer|engineers|jobs?|specialist|expert)\b", re.I)
-
-
-def scrape_instahyre(f, a):
-    """Instahyre's public job-search JSON (India). Searches by skill, e.g. flutter, android, machine learning."""
-    jobs = []
-    skill = clean(_GENERIC_WORDS.sub("", a.query)) or a.query
-    for p in range(a.pages):
-        d = getj(f, "https://www.instahyre.com/api/v1/job_search", params={"skills": skill, "limit": 35, "offset": p * 35})
-        rows = (d or {}).get("objects", [])
-        if not rows:
-            break
-        for j in rows:
-            emp = j.get("employer") or {}
-            jobs.append(Job("instahyre", clean(j.get("title")), clean(emp.get("company_name")),
-                            clean(j.get("locations")) or "India", j.get("sourced_apply_url") or j.get("public_url", ""),
-                            description=clean(emp.get("instahyre_note")), tags=", ".join(j.get("keywords") or [])))
-        if not (d.get("meta") or {}).get("next"):
-            break
         f.polite()
     return jobs
 
@@ -1313,7 +1233,7 @@ SCRAPERS = {
     # India
     "naukri": (scrape_naukri, False), "foundit": (scrape_foundit, False), "shine": (scrape_shine, False),
     "timesjobs": (scrape_timesjobs, False), "hirist": (scrape_hirist, False),
-    "instahyre": (scrape_instahyre, False), "cutshort": (scrape_cutshort, False),
+    "cutshort": (scrape_cutshort, False),
     "internshala": (scrape_internshala, False), "apna": (scrape_apna, False),
     "builtin": (scrape_builtin, False),
     # Gulf
@@ -1330,7 +1250,7 @@ SCRAPERS = {
     "ats": (scrape_ats, True), "greenhouse": (scrape_greenhouse, True),
     "hnhiring": (scrape_hnhiring, True), "remoteok": (scrape_remoteok, True),
     "weworkremotely": (scrape_weworkremotely, True), "arbeitnow": (scrape_arbeitnow, True),
-    "himalayas": (scrape_himalayas, True), "themuse": (scrape_themuse, True),
+    "himalayas": (scrape_himalayas, True),
     "remotive": (scrape_remotive, False), "jobicy": (scrape_jobicy, False),
     "adzuna": (scrape_adzena, False), "jooble": (scrape_jooble, False),
     "jsearch": (scrape_jsearch, True),
@@ -1339,14 +1259,13 @@ SCRAPERS = {
     "authentic-jobs": (scrape_authentic_jobs, True),
     "rss-feeds": (scrape_jobs_via_rss, True),
     "workingnomads": (scrape_workingnomads, True),
-    "arbeitsagentur": (scrape_arbeitsagentur, False),
     "workatastartup-ext": (scrape_workatastartup_extended, True),
 }
 # the fast, reliable group - good default when you want results without bot-check headaches
 API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
-             "themuse", "remotive", "jobicy", "adzuna", "jooble", "jsearch",
+             "remotive", "jobicy", "adzuna", "jooble", "jsearch",
              "startup.jobs", "nodesk", "authentic-jobs", "rss-feeds", "workatastartup-ext",
-             "linkedin", "builtin", "instahyre", "shine", "michaelpage", "workingnomads", "arbeitsagentur"]
+             "linkedin", "builtin", "shine", "michaelpage", "workingnomads"]
 
 
 # -------------------------------------------------------------------- main
