@@ -20,6 +20,10 @@ NOTE: Respect each site's Terms of Service / robots.txt. Keep --delay polite and
 use this for personal job hunting, not bulk redistribution. Greenhouse uses its
 official public API; the others are best-effort HTML scraping and may break or be
 blocked (Indeed and Naukri especially run bot protection).
+
+Multi-country:
+    --adzuna-country in,gb,us,sg     Adzuna's official API, one or more countries
+    --michaelpage-tld co.in,ae,co.uk Michael Page country sites (plain HTML, no browser)
 """
 import argparse
 import csv
@@ -333,21 +337,70 @@ def scrape_indeed(f, a):
     return jobs
 
 
+# Michael Page country sites: TLD -> country name added to the card's location.
+MICHAELPAGE_SITES = {
+    "co.in": "India", "ae": "UAE", "co.uk": "UK", "com.sg": "Singapore", "com.au": "Australia",
+    "com": "USA", "ca": "Canada", "com.hk": "Hong Kong", "com.my": "Malaysia",
+    "co.za": "South Africa", "ie": "Ireland", "nl": "Netherlands",
+}
+
+
 def scrape_michaelpage(f, a):
+    """Michael Page keyword pages (/jobs/<keyword>) on each country site. Plain HTML, no browser:
+    robots.txt allows these pages (it only blocks /search/ and deep facet URLs)."""
     jobs = []
-    base = f"https://www.michaelpage.{a.michaelpage_tld}"
-    for p in range(a.pages):
-        url = f"{base}/jobs?search={quote_plus(a.query)}&page={p}"
-        html, cap = f.rendered(url, capture_json=True)
-        soup = BeautifulSoup(html, "html.parser")
-        found = parse_jsonld(soup, "michaelpage")
-        for payload in cap:
-            found += harvest_json(payload, "michaelpage", base)
-        found = found or heuristic_cards(soup, "michaelpage", base, r"/job-detail/|/jobs/.+-\d+|/job/")
-        if a.location:
-            found = [j for j in found if a.location.lower() in (j.location + j.description).lower()] or found
-        jobs += found
-        f.polite()
+    for tld in [t.strip() for t in a.michaelpage_tld.split(",") if t.strip()]:
+        base = f"https://www.michaelpage.{tld}"
+        country = MICHAELPAGE_SITES.get(tld, "")
+        seen = set()
+        for p in range(a.pages):
+            url = f"{base}/jobs/{slugify(a.query)}" + (f"?page={p}" if p else "")
+            try:
+                resp = f.session.get(url, timeout=30)
+            except requests.RequestException as e:
+                site_error(a, f"{tld} q={a.query}: {str(e)[:150]}")
+                break
+            if resp.status_code == 404:
+                break
+            if resp.status_code != 200:
+                site_error(a, f"{tld} q={a.query}: HTTP {resp.status_code}")
+                break
+            found = [j for j in michaelpage_cards(BeautifulSoup(resp.text, "html.parser"), base, country)
+                     if j.url not in seen]
+            if not found:
+                break
+            seen.update(j.url for j in found)
+            jobs += found
+            f.polite()
+    return jobs
+
+
+def michaelpage_cards(soup, base, country):
+    """One Job per /job-detail/ link; the card is the largest ancestor holding only that job."""
+    jobs = []
+    for link in soup.select('a[href*="/job-detail/"]'):
+        href = urljoin(base, link["href"].split("?")[0])
+        if any(j.url == href for j in jobs):
+            continue
+        card = link
+        while card.parent and card.parent.name not in ("body", "html", "main") and \
+                {x["href"].split("?")[0] for x in card.parent.select('a[href*="/job-detail/"]')} <= {link["href"].split("?")[0]}:
+            card = card.parent
+        heading = card.select_one("h2, h3, [class*=title]")
+        title = clean((heading or link).get_text(" "))
+        if len(title) < 3 or title.lower() in ("view job", "apply", "save job"):
+            title = clean(link.get("title") or link.get_text(" "))
+        if len(title) < 3 or title.lower() in ("view job", "apply", "save job"):
+            continue
+        location = text_of(card, ["[class*=location]"])
+        if country and country.lower() not in location.lower():
+            location = f"{location}, {country}" if location else country
+        bullets = [clean(li.get_text(" ")) for li in card.select("li")]
+        summary = text_of(card, ["[class*=summary]", "[class*=description]", "p"])
+        jobs.append(Job("michaelpage", title, "", location, href,
+                        salary=text_of(card, ["[class*=salary]"]),
+                        job_type=text_of(card, ["[class*=contract]", "[class*=job-type]"]),
+                        description=clean(" ".join([summary] + bullets))[:DESC_LEN]))
     return jobs
 
 
@@ -398,6 +451,14 @@ def loc_ok(a, loc):
         return True
     l = (loc or "").lower()
     return a.location.lower() in l or "remote" in l or not l
+
+
+def site_error(a, message):
+    """Record a partial failure (one country, one query) in the run report without dropping the jobs found."""
+    errors = getattr(a, "errors", None)
+    if errors is not None and len(errors) < 20:
+        errors.append(message)
+    print(f"  ! {message}")
 
 
 def getj(f, url, **kw):
@@ -470,6 +531,8 @@ clickhouse motherduck turso
 vanta drata secureframe
 modern-treasury mercury column treasury-prime
 acme-corp thoughtworks
+careem tabby tamara ziina foodics propertyfinder qlub deriv kitopi sarwa baraka huspy
+yassir bayzat salla lean tarabut unifonic nymcard pureharvest stake sary rewaa zid
 """.split()
 
 
@@ -482,6 +545,8 @@ def scrape_ats(f, a):
     for slug in dict.fromkeys(slugs):
         got = []
         d = getj(f, f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true")
+        if d is None:  # boards hosted in Greenhouse's EU region (e.g. tamara) only answer there
+            d = getj(f, f"https://boards-api.eu.greenhouse.io/v1/boards/{slug}/jobs?content=true")
         for j in (d or {}).get("jobs", []):
             got.append(Job("ats:greenhouse", clean(j.get("title")), slug, (j.get("location") or {}).get("name", ""),
                            j.get("absolute_url", ""), j.get("updated_at", ""), description=strip_html(j.get("content"))))
@@ -839,23 +904,65 @@ def _scrape_linkedin_requests(f, a):
     return jobs
 
 
+# Adzuna country codes -> the name used to tag locations that come back without a country.
+ADZUNA_COUNTRIES = {
+    "in": "India", "gb": "UK", "us": "USA", "sg": "Singapore", "au": "Australia", "ca": "Canada",
+    "de": "Germany", "nl": "Netherlands", "fr": "France", "it": "Italy", "es": "Spain", "at": "Austria",
+    "be": "Belgium", "ch": "Switzerland", "nz": "New Zealand", "pl": "Poland", "za": "South Africa",
+    "br": "Brazil", "mx": "Mexico",
+}
+
+
+def take_call(a, source):
+    """Spend one call of a source's per-run budget (--adzuna-max-calls, --jooble-max-calls). False when spent."""
+    budget = a.call_budget
+    if budget.get(source, 1) <= 0:
+        return False
+    if source in budget:
+        budget[source] -= 1
+    return True
+
+
 def scrape_adzena(f, a):
+    """Adzuna's official search API, one or more countries (--adzuna-country in,gb,us).
+    The first country gets every page; the others only page 1, to stay inside the API plan."""
     import os
     app_id, key = os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY")
     if not (app_id and key):
         print("  [adzuna] set ADZUNA_APP_ID / ADZUNA_APP_KEY (free at developer.adzuna.com) to enable")
         return []
+    countries = [c.strip().lower() for c in a.adzuna_country.split(",") if c.strip()]
     jobs = []
-    for p in range(1, a.pages + 1):
-        d = getj(f, f"https://api.adzuna.com/v1/api/jobs/{a.adzuna_country}/search/{p}",
-                 params={"app_id": app_id, "app_key": key, "what": a.query, "where": a.location or "",
-                         "results_per_page": 50, "content-type": "application/json"})
-        for j in (d or {}).get("results", []):
-            jobs.append(Job("adzuna", clean(j.get("title")), (j.get("company") or {}).get("display_name", ""),
-                            (j.get("location") or {}).get("display_name", ""), j.get("redirect_url", ""),
-                            (j.get("created") or "")[:10],
-                            f"{j.get('salary_min') or ''}-{j.get('salary_max') or ''}" if j.get("salary_min") else "",
-                            description=clean(j.get("description")), job_type=clean(j.get("contract_time"))))
+    for i, country in enumerate(countries):
+        if country not in ADZUNA_COUNTRIES:
+            site_error(a, f"unknown Adzuna country '{country}'")
+            continue
+        # -l India only makes sense on the India API; other countries search the whole country.
+        where = a.location if i == 0 else ""
+        for p in range(1, (a.pages if i == 0 else 1) + 1):
+            if not take_call(a, "adzuna"):
+                return jobs
+            try:
+                r = f.session.get(f"https://api.adzuna.com/v1/api/jobs/{country}/search/{p}", timeout=30,
+                                  params={"app_id": app_id, "app_key": key, "what": a.query, "where": where,
+                                          "results_per_page": 50, "content-type": "application/json"})
+            except requests.RequestException as e:
+                site_error(a, f"{country} q={a.query}: {str(e)[:150]}")
+                break
+            if r.status_code != 200:
+                site_error(a, f"{country} q={a.query}: HTTP {r.status_code}")
+                break
+            rows = r.json().get("results", [])
+            for j in rows:
+                loc = (j.get("location") or {}).get("display_name", "")
+                if ADZUNA_COUNTRIES[country].lower() not in loc.lower():
+                    loc = f"{loc}, {ADZUNA_COUNTRIES[country]}" if loc else ADZUNA_COUNTRIES[country]
+                jobs.append(Job("adzuna", clean(j.get("title")), (j.get("company") or {}).get("display_name", ""),
+                                loc, j.get("redirect_url", ""), (j.get("created") or "")[:10],
+                                f"{j.get('salary_min') or ''}-{j.get('salary_max') or ''}" if j.get("salary_min") else "",
+                                description=clean(j.get("description")), job_type=clean(j.get("contract_time"))))
+            if len(rows) < 50:
+                break
     return jobs
 
 
@@ -944,16 +1051,29 @@ def scrape_jooble(f, a):
         print("  [jooble] set JOOBLE_API_KEY (free at jooble.org/api/about) to enable")
         return []
     jobs = []
-    for p in range(1, a.pages + 1):
-        try:
-            d = f.session.post(f"https://jooble.org/api/{key}",
-                               json={"keywords": a.query, "location": a.location or "India", "page": p}, timeout=30).json()
-        except Exception:
-            break
-        for j in d.get("jobs", []):
-            jobs.append(Job("jooble", clean(j.get("title")), clean(j.get("company")), clean(j.get("location")),
-                            j.get("link", ""), (j.get("updated") or "")[:10], clean(j.get("salary")),
-                            description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
+    locations = [a.location] if a.location else [l.strip() for l in a.jooble_locations.split(",") if l.strip()]
+    for location in locations or ["India"]:
+        for p in range(1, a.jooble_pages + 1):
+            if not take_call(a, "jooble"):
+                return jobs
+            try:
+                # Jooble returns ~20 jobs a page by default; ask for more per call to get more out of the daily quota.
+                r = f.session.post(f"https://jooble.org/api/{key}", timeout=30,
+                                   json={"keywords": a.query, "location": location, "page": p,
+                                         "ResultOnPage": a.jooble_per_page})
+            except requests.RequestException as e:
+                site_error(a, f"{location} q={a.query}: {str(e)[:150]}")
+                break
+            if r.status_code != 200:
+                site_error(a, f"{location} q={a.query}: HTTP {r.status_code}")
+                break
+            rows = r.json().get("jobs", [])
+            for j in rows:
+                jobs.append(Job("jooble", clean(j.get("title")), clean(j.get("company")), clean(j.get("location")),
+                                j.get("link", ""), (j.get("updated") or "")[:10], clean(j.get("salary")),
+                                description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
+            if len(rows) < a.jooble_per_page:
+                break
     return jobs
 
 
@@ -1100,7 +1220,9 @@ SCRAPERS = {
     "builtin": (scrape_builtin, False),
     # Gulf
     "naukrigulf": (scrape_naukrigulf, False),
-    # Global
+    # Global. Naukri, NaukriGulf, Indeed, SimplyHired, Glassdoor, LinkedIn and Wellfound forbid automated
+    # access in their terms and run bot protection: keep them for personal, local runs, not the daily import.
+    # Michael Page is plain HTML on pages its robots.txt allows, so it needs no browser.
     "linkedin": (scrape_linkedin, False), "indeed": (scrape_indeed, False),
     "glassdoor": (scrape_glassdoor, False), "simplyhired": (scrape_simplyhired, False),
     "dice": (scrape_dice, False), "michaelpage": (scrape_michaelpage, False),
@@ -1124,7 +1246,7 @@ SCRAPERS = {
 API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
              "themuse", "remotive", "jobicy", "adzuna", "jooble", "jsearch",
              "startup.jobs", "nodesk", "authentic-jobs", "rss-feeds", "workatastartup-ext",
-             "linkedin", "builtin", "instahyre", "shine"]
+             "linkedin", "builtin", "instahyre", "shine", "michaelpage"]
 
 
 # -------------------------------------------------------------------- main
@@ -1139,14 +1261,23 @@ def main():
     ap.add_argument("--boards", default="", help="extra company slugs for Greenhouse/Lever/Ashby/Workable/SmartRecruiters")
     ap.add_argument("--boards-file", default="", help="text file with one company slug per line")
     ap.add_argument("--greenhouse-boards", default="", help="slugs for the greenhouse-only scraper")
-    ap.add_argument("--adzuna-country", default="in", help="in, us, gb, ae, ...")
+    ap.add_argument("--adzuna-country", default="in", help="comma list of Adzuna countries: " + ",".join(ADZUNA_COUNTRIES))
+    ap.add_argument("--adzuna-max-calls", type=int, default=100, help="Adzuna API calls per run (0 = no limit)")
+    ap.add_argument("--jooble-max-calls", type=int, default=40,
+                    help="Jooble API calls per run (0 = no limit); the key's 100/day is shared with the site's sponsored jobs")
+    ap.add_argument("--jooble-per-page", type=int, default=100, help="jobs asked for per Jooble API call")
+    ap.add_argument("--jooble-pages", type=int, default=1, help="Jooble pages per query (each page is one API call)")
+    ap.add_argument("--jooble-locations", default="India,United Arab Emirates",
+                    help="Jooble locations searched for every query when -l is not given")
     ap.add_argument("--indeed-domain", default="in.indeed.com")
-    ap.add_argument("--michaelpage-tld", default="co.in")
+    ap.add_argument("--michaelpage-tld", default="co.in",
+                    help="comma list of Michael Page country sites: " + ",".join(MICHAELPAGE_SITES))
     ap.add_argument("--delay", type=float, default=3.0, help="avg seconds between browser requests")
     ap.add_argument("--headed", action="store_true", help="show the browser (helps with bot checks)")
     ap.add_argument("--out", default=f"jobs_{datetime.now():%Y%m%d_%H%M%S}", help="output file prefix")
     ap.add_argument("--report", default="", help="write per-site job counts and errors to this JSON file")
     a = ap.parse_args()
+    a.call_budget = {name: n for name, n in (("adzuna", a.adzuna_max_calls), ("jooble", a.jooble_max_calls)) if n > 0}
 
     priority = [q.strip() for q in a.query.split(",") if q.strip()]
     if a.all_it:
@@ -1178,6 +1309,7 @@ def main():
                 report[site] = {"jobs": 0, "errors": ["Unknown site"]}
                 continue
             report[site] = {"jobs": 0, "errors": []}
+            a.errors = report[site]["errors"]
             fn, bulk = SCRAPERS[site]
             print(f"Scraping {site} ...")
             for q in ([None] if bulk else a.queries):

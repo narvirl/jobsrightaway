@@ -102,6 +102,29 @@ class ScraperHealthTest extends TestCase
         $this->assertSame([], File::glob($this->outputDir.'/*.report'));
     }
 
+    public function test_the_scraper_gets_the_country_sites_and_api_call_limits_from_config(): void
+    {
+        config([
+            'jobscraper.adzuna_countries' => 'in,gb,us',
+            'jobscraper.adzuna_max_calls' => 60,
+            'jobscraper.jooble_max_calls' => 8,
+            'jobscraper.michaelpage_sites' => 'co.in,ae',
+        ]);
+        $this->fakeScraper([$this->scrapedRow('michaelpage', 1)], ['michaelpage' => ['jobs' => 1, 'errors' => []]]);
+
+        $this->artisan('jobs:scrape')->assertSuccessful();
+
+        Process::assertRan(function (PendingProcess $process): bool {
+            $command = (array) $process->command;
+            $option = fn (string $name): ?string => $command[array_search($name, $command, true) + 1] ?? null;
+
+            return $option('--adzuna-country') === 'in,gb,us'
+                && $option('--adzuna-max-calls') === '60'
+                && $option('--jooble-max-calls') === '8'
+                && $option('--michaelpage-tld') === 'co.in,ae';
+        });
+    }
+
     public function test_a_scrape_without_output_is_recorded_as_failed(): void
     {
         $this->fakeScraper(null, ['remoteok' => ['jobs' => 0, 'errors' => ['timed out']]], exitCode: 2);

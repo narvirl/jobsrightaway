@@ -30,7 +30,26 @@ return [
     'output_dir' => storage_path('app/private/scrapes'),
 
     // Fast, browser-free sources. Add naukri, foundit, indeed ... only if Playwright is installed on the server.
-    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble,builtin,instahyre,shine'),
+    // Naukri, NaukriGulf, Indeed, SimplyHired, Wellfound and LinkedIn are left out on purpose: their terms forbid
+    // automated access and they block bots. Adzuna, Jooble and Michael Page bring in jobs from other countries.
+    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble,builtin,instahyre,shine,michaelpage'),
+
+    // Adzuna API countries, comma separated (in,gb,us,sg,au,ca,de,nl,...). The first gets every page, the rest page 1.
+    'adzuna_countries' => env('JOBSCRAPER_ADZUNA_COUNTRIES', 'in'),
+
+    // Most Adzuna API calls per scrape, to stay inside the API plan's limits.
+    'adzuna_max_calls' => (int) env('JOBSCRAPER_ADZUNA_MAX_CALLS', 100),
+
+    // Most Jooble API calls per scrape. The key's 100 calls a day are shared with the sponsored jobs
+    // (services.jooble.daily_limit), so keep the two together at or under 100.
+    // One call per query and location (100 jobs each): 20 queries x India and the UAE.
+    'jooble_max_calls' => (int) env('JOBSCRAPER_JOOBLE_MAX_CALLS', 40),
+
+    // Jooble locations searched for every query (when no location is set), comma separated.
+    'jooble_locations' => env('JOBSCRAPER_JOOBLE_LOCATIONS', 'India,United Arab Emirates'),
+
+    // Michael Page country sites by domain ending: co.in (India), ae (UAE), co.uk, com.sg, com.au, com (USA), ca ...
+    'michaelpage_sites' => env('JOBSCRAPER_MICHAELPAGE_SITES', 'co.in,ae,co.uk,com.sg'),
 
     // Searched first on every run, then the broad IT sweep. Comma separated.
     'priority_queries' => env('JOBSCRAPER_PRIORITY_QUERIES', 'flutter developer,mobile developer,android developer,ios developer,react native developer,ai engineer,machine learning engineer,generative ai,engineering manager,product manager,project manager,technical lead'),
