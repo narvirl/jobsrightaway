@@ -341,7 +341,7 @@ def scrape_indeed(f, a):
 MICHAELPAGE_SITES = {
     "co.in": "India", "ae": "UAE", "co.uk": "UK", "com.sg": "Singapore", "com.au": "Australia",
     "com": "USA", "ca": "Canada", "com.hk": "Hong Kong", "com.my": "Malaysia",
-    "co.za": "South Africa", "ie": "Ireland", "nl": "Netherlands",
+    "co.za": "South Africa", "ie": "Ireland", "co.nz": "New Zealand",
 }
 
 
@@ -353,7 +353,7 @@ def scrape_michaelpage(f, a):
         base = f"https://www.michaelpage.{tld}"
         country = MICHAELPAGE_SITES.get(tld, "")
         seen = set()
-        for p in range(a.pages):
+        for p in range(a.michaelpage_pages):
             url = f"{base}/jobs/{slugify(a.query)}" + (f"?page={p}" if p else "")
             try:
                 resp = f.session.get(url, timeout=30)
@@ -700,6 +700,17 @@ def scrape_remotive(f, a):
                 tags=", ".join(j.get("tags") or [])) for j in d.get("jobs", [])]
 
 
+def scrape_workingnomads(f, a):
+    """Working Nomads' public jobs feed (remote jobs worldwide), filtered locally by the search terms."""
+    rows = getj(f, "https://www.workingnomads.com/api/exposed_jobs/")
+    if rows is None:
+        raise RuntimeError("Working Nomads feed did not answer")
+    return [Job("workingnomads", clean(j.get("title")), clean(j.get("company_name")), clean(j.get("location")) or "Remote",
+                j.get("url", ""), (j.get("pub_date") or "")[:10], description=strip_html(j.get("description")),
+                tags=clean(str(j.get("tags") or ""))[:500])
+            for j in rows if isinstance(j, dict) and want(a, j.get("title"), j.get("tags"), j.get("category_name"))]
+
+
 def scrape_jobicy(f, a):
     d = getj(f, f"https://jobicy.com/api/v2/remote-jobs?count=50&tag={quote_plus(a.query)}") or {}
     return [Job("jobicy", clean(j.get("jobTitle")), clean(j.get("companyName")), clean(j.get("jobGeo")),
@@ -1044,28 +1055,59 @@ def scrape_jsearch(f, a):
     return jobs
 
 
-def scrape_jooble(f, a):
+# Country names for Jooble country sites (<cc>.jooble.org) and the countries Careerjet/Jooble cover.
+JOOBLE_COUNTRIES = {
+    "ae": "United Arab Emirates", "sa": "Saudi Arabia", "qa": "Qatar", "kw": "Kuwait", "bh": "Bahrain",
+    "om": "Oman", "uk": "United Kingdom", "us": "United States", "ca": "Canada", "au": "Australia",
+    "nz": "New Zealand", "sg": "Singapore", "my": "Malaysia", "ph": "Philippines", "id": "Indonesia",
+    "th": "Thailand", "vn": "Vietnam", "pk": "Pakistan", "bd": "Bangladesh", "jp": "Japan", "kr": "South Korea",
+    "hk": "Hong Kong", "za": "South Africa", "ng": "Nigeria", "ke": "Kenya", "eg": "Egypt", "ma": "Morocco",
+    "de": "Germany", "fr": "France", "es": "Spain", "it": "Italy", "nl": "Netherlands", "be": "Belgium",
+    "ch": "Switzerland", "at": "Austria", "ie": "Ireland", "pl": "Poland", "pt": "Portugal", "se": "Sweden",
+    "dk": "Denmark", "fi": "Finland", "no": "Norway", "cz": "Czech Republic", "ro": "Romania", "hu": "Hungary",
+    "gr": "Greece", "tr": "Turkey", "ua": "Ukraine", "br": "Brazil", "mx": "Mexico", "ar": "Argentina",
+    "cl": "Chile", "co": "Colombia", "pe": "Peru",
+}
+
+
+def _jooble_searches(a):
+    """(host, key, location, budget) for the main key and every country key in JOOBLE_COUNTRY_KEYS."""
     import os
+    searches = []
     key = os.getenv("JOOBLE_API_KEY")
-    if not key:
+    if key:
+        locations = [a.location] if a.location else [l.strip() for l in a.jooble_locations.split(",") if l.strip()]
+        searches += [("jooble.org", key, location, "jooble") for location in locations or ["India"]]
+    # JOOBLE_COUNTRY_KEYS="ae=KEY,uk=KEY": a free key per Jooble country site, each with its own 100 calls a day.
+    for pair in (os.getenv("JOOBLE_COUNTRY_KEYS") or "").split(","):
+        cc, _, ckey = pair.strip().partition("=")
+        cc, ckey = cc.strip().lower(), ckey.strip()
+        if cc and ckey:
+            a.call_budget.setdefault(f"jooble:{cc}", a.jooble_country_max_calls)
+            searches.append((f"{cc}.jooble.org", ckey, JOOBLE_COUNTRIES.get(cc, cc.upper()), f"jooble:{cc}"))
+    return searches
+
+
+def scrape_jooble(f, a):
+    searches = _jooble_searches(a)
+    if not searches:
         print("  [jooble] set JOOBLE_API_KEY (free at jooble.org/api/about) to enable")
         return []
     jobs = []
-    locations = [a.location] if a.location else [l.strip() for l in a.jooble_locations.split(",") if l.strip()]
-    for location in locations or ["India"]:
+    for host, key, location, budget in searches:
         for p in range(1, a.jooble_pages + 1):
-            if not take_call(a, "jooble"):
-                return jobs
+            if not take_call(a, budget):
+                break
             try:
                 # Jooble returns ~20 jobs a page by default; ask for more per call to get more out of the daily quota.
-                r = f.session.post(f"https://jooble.org/api/{key}", timeout=30,
+                r = f.session.post(f"https://{host}/api/{key}", timeout=30,
                                    json={"keywords": a.query, "location": location, "page": p,
                                          "ResultOnPage": a.jooble_per_page})
             except requests.RequestException as e:
-                site_error(a, f"{location} q={a.query}: {str(e)[:150]}")
+                site_error(a, f"{host} {location} q={a.query}: {str(e).replace(key, '***')[:150]}")
                 break
             if r.status_code != 200:
-                site_error(a, f"{location} q={a.query}: HTTP {r.status_code}")
+                site_error(a, f"{host} {location} q={a.query}: HTTP {r.status_code}")
                 break
             rows = r.json().get("jobs", [])
             for j in rows:
@@ -1074,6 +1116,34 @@ def scrape_jooble(f, a):
                                 description=strip_html(j.get("snippet")), job_type=clean(j.get("type"))))
             if len(rows) < a.jooble_per_page:
                 break
+    return jobs
+
+
+def scrape_arbeitsagentur(f, a):
+    """Germany's Federal Employment Agency job search (public API of arbeitsagentur.de, documented at bund.dev)."""
+    jobs = []
+    for p in range(1, a.pages + 1):
+        d = None
+        for version in ("v4", "v6"):
+            d = getj(f, f"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/{version}/jobs",
+                     params={"was": a.query, "angebotsart": 1, "page": p, "size": 100},
+                     headers={"X-API-Key": "jobboerse-jobsuche"})
+            if d is not None:
+                break
+        if d is None:
+            site_error(a, f"q={a.query}: no answer from the Jobsuche API")
+            break
+        rows = d.get("stellenangebote") or []
+        for j in rows:
+            ref = j.get("refnr") or j.get("referenznummer") or ""
+            place = j.get("arbeitsort") or {}
+            url = j.get("externeUrl") or (f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}" if ref else "")
+            jobs.append(Job("arbeitsagentur", clean(j.get("titel") or j.get("beruf")), clean(j.get("arbeitgeber")),
+                            ", ".join(filter(None, [clean(place.get("ort")), "Germany"])),
+                            url, (j.get("aktuelleVeroeffentlichungsdatum") or j.get("eintrittsdatum") or "")[:10]))
+        if len(rows) < 100:
+            break
+        f.polite()
     return jobs
 
 
@@ -1240,13 +1310,15 @@ SCRAPERS = {
     "nodesk": (scrape_nodesk, True),
     "authentic-jobs": (scrape_authentic_jobs, True),
     "rss-feeds": (scrape_jobs_via_rss, True),
+    "workingnomads": (scrape_workingnomads, True),
+    "arbeitsagentur": (scrape_arbeitsagentur, False),
     "workatastartup-ext": (scrape_workatastartup_extended, True),
 }
 # the fast, reliable group - good default when you want results without bot-check headaches
 API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "himalayas",
              "themuse", "remotive", "jobicy", "adzuna", "jooble", "jsearch",
              "startup.jobs", "nodesk", "authentic-jobs", "rss-feeds", "workatastartup-ext",
-             "linkedin", "builtin", "instahyre", "shine", "michaelpage"]
+             "linkedin", "builtin", "instahyre", "shine", "michaelpage", "workingnomads", "arbeitsagentur"]
 
 
 # -------------------------------------------------------------------- main
@@ -1267,9 +1339,12 @@ def main():
                     help="Jooble API calls per run (0 = no limit); the key's 100/day is shared with the site's sponsored jobs")
     ap.add_argument("--jooble-per-page", type=int, default=100, help="jobs asked for per Jooble API call")
     ap.add_argument("--jooble-pages", type=int, default=1, help="Jooble pages per query (each page is one API call)")
+    ap.add_argument("--jooble-country-max-calls", type=int, default=90,
+                    help="calls per run for each Jooble country key (JOOBLE_COUNTRY_KEYS)")
     ap.add_argument("--jooble-locations", default="India,United Arab Emirates",
                     help="Jooble locations searched for every query when -l is not given")
     ap.add_argument("--indeed-domain", default="in.indeed.com")
+    ap.add_argument("--michaelpage-pages", type=int, default=1, help="Michael Page result pages per query and country")
     ap.add_argument("--michaelpage-tld", default="co.in",
                     help="comma list of Michael Page country sites: " + ",".join(MICHAELPAGE_SITES))
     ap.add_argument("--delay", type=float, default=3.0, help="avg seconds between browser requests")

@@ -51,6 +51,18 @@ class CareerjetJobsTest extends TestCase
             && $request['locale_code'] === 'en_QA');
     }
 
+    public function test_the_searched_place_picks_the_careerjet_country_site(): void
+    {
+        $careerjet = app(CareerjetJobs::class);
+
+        $this->assertSame('en_GB', $careerjet->localeFor('London'));
+        $this->assertSame('uk_UA', $careerjet->localeFor('Kyiv, Ukraine'));
+        $this->assertSame('de_DE', $careerjet->localeFor('berlin'));
+        $this->assertSame('pt_BR', $careerjet->localeFor('São Paulo'));
+        $this->assertSame('en_US', $careerjet->localeFor('Austin, TX, USA'));
+        $this->assertSame('en_IN', $careerjet->localeFor('Remote'));
+    }
+
     public function test_results_are_cached_per_search(): void
     {
         Http::fake(['search.api.careerjet.net/*' => Http::response($this->careerjetResponse())]);
