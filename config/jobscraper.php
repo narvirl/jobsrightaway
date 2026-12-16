@@ -69,7 +69,9 @@ return [
         'ADZUNA_APP_ID' => env('ADZUNA_APP_ID'),
         'ADZUNA_APP_KEY' => env('ADZUNA_APP_KEY'),
         'JOOBLE_API_KEY' => env('JOOBLE_API_KEY'),
-        // Extra free Jooble keys, one per country site: "ae=KEY,uk=KEY,us=KEY" (each has its own 100 calls a day).
+        // Extra free Jooble keys, one per country site: "in=KEY,ae=KEY,uk=KEY" (each has its own 100 calls a day).
+        // A jooble.org key only sees jooble.org's own listings (about 20 per search in India); an in.jooble.org
+        // key searches Jooble India's full index.
         'JOOBLE_COUNTRY_KEYS' => env('JOOBLE_COUNTRY_KEYS'),
         'JSEARCH_API_KEY' => env('JSEARCH_API_KEY'),
     ],

@@ -1057,7 +1057,7 @@ def scrape_jsearch(f, a):
 
 # Country names for Jooble country sites (<cc>.jooble.org) and the countries Careerjet/Jooble cover.
 JOOBLE_COUNTRIES = {
-    "ae": "United Arab Emirates", "sa": "Saudi Arabia", "qa": "Qatar", "kw": "Kuwait", "bh": "Bahrain",
+    "in": "India", "ae": "United Arab Emirates", "sa": "Saudi Arabia", "qa": "Qatar", "kw": "Kuwait", "bh": "Bahrain",
     "om": "Oman", "uk": "United Kingdom", "us": "United States", "ca": "Canada", "au": "Australia",
     "nz": "New Zealand", "sg": "Singapore", "my": "Malaysia", "ph": "Philippines", "id": "Indonesia",
     "th": "Thailand", "vn": "Vietnam", "pk": "Pakistan", "bd": "Bangladesh", "jp": "Japan", "kr": "South Korea",
