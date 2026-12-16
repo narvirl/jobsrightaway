@@ -11,6 +11,11 @@ class PageController extends Controller
         return view('pages.about');
     }
 
+    public function contact(): View
+    {
+        return view('pages.contact');
+    }
+
     public function privacy(): View
     {
         return view('pages.privacy');

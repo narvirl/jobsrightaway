@@ -235,3 +235,37 @@ initSearchAutocomplete('search-q', 'search-q-suggestions', '/search/suggestions?
 initSearchAutocomplete('search-location', 'search-location-suggestions', '/search/locations?q=', (s) =>
     `<li class="${liBase}"><span>📍</span><span>${s}</span></li>`
 );
+
+// WebMCP: lets an AI agent in the visitor's browser search jobs through a tool instead of clicking
+// through the page. Results come back as Markdown from the same /jobs search the site uses.
+const modelContext = navigator.modelContext;
+if (modelContext && typeof modelContext.registerTool === 'function') {
+    try {
+        modelContext.registerTool({
+            name: 'search_jobs',
+            description: 'Search live job listings on JobsRightAway by keyword and location. Returns up to 20 jobs as Markdown, each with its title, company, location and a link to the full job page.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    query: { type: 'string', description: 'Job title, skill or company, for example "flutter developer"' },
+                    location: { type: 'string', description: 'City or country, or "remote" for remote jobs' },
+                    posted_within_days: { type: 'integer', enum: [1, 3, 7, 14, 30], description: 'Only jobs posted in the last N days' },
+                },
+            },
+            annotations: { readOnlyHint: true },
+            async execute({ query, location, posted_within_days: postedWithinDays } = {}) {
+                const url = new URL('/jobs', window.location.origin);
+                if (query) url.searchParams.set('q', query);
+                if (location) url.searchParams.set('location', location);
+                if (postedWithinDays) url.searchParams.set('posted', String(postedWithinDays));
+
+                const response = await fetch(url, { headers: { Accept: 'text/markdown' } });
+                const text = response.ok ? await response.text() : `Search failed with HTTP ${response.status}.`;
+
+                return { content: [{ type: 'text', text }] };
+            },
+        });
+    } catch (error) {
+        // An older or newer draft of the API may reject this shape; the page works the same without it.
+    }
+}

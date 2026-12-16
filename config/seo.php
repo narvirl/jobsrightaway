@@ -21,8 +21,19 @@ return [
     // Official social profiles for Organization "sameAs". SEO_SAME_AS (comma separated) replaces the default.
     'same_as' => array_values(array_filter(explode(',', (string) env('SEO_SAME_AS', 'https://www.linkedin.com/company/jobs-right-away/')))),
 
-    // Public contact address shown in structured data.
+    // Public contact address shown in structured data, on the contact page and in the footer.
     'contact_email' => env('SEO_CONTACT_EMAIL', 'support@jobsrightaway.com'),
+
+    // Public phone number and postal address for Organization structured data. Left empty
+    // until there is one to publish: a wrong or made-up value is worse than none.
+    'contact_phone' => env('SEO_CONTACT_PHONE'),
+
+    /*
+    | How crawlers may use the content, as a robots.txt Content-Signal line (contentsignals.org):
+    | search = search indexing, ai-input = quoting pages in AI answers, ai-train = model training.
+    | The site already welcomes AI crawlers by name, so all three are allowed.
+    */
+    'content_signal' => env('SEO_CONTENT_SIGNAL', 'search=yes, ai-input=yes, ai-train=yes'),
 
     // Default 1200x630 share image and square logo, relative to public/.
     'og_image' => 'images/og-default.png',
@@ -31,6 +42,7 @@ return [
     // When the static pages last changed in a meaningful way (sitemap lastmod).
     'pages_updated' => [
         'about' => '2026-12-14',
+        'contact' => '2026-12-16',
         'privacy' => '2026-12-11',
         'terms' => '2026-12-11',
         'employer.create' => '2026-12-14',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\JobCategory;
 use App\Models\JobListing;
 use App\Models\JobProfile;
+use App\Services\HelpCenter;
 use App\Services\JobFacets;
 use App\Services\LandingPages;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function __invoke(JobFacets $facets): View
+    public function __invoke(JobFacets $facets, HelpCenter $helpCenter): View
     {
         $latest = JobListing::active()->with('skills')
             ->where('posted_at', '>=', now()->subDays(14)->toDateString())
@@ -48,6 +49,7 @@ class HomeController extends Controller
             'skills' => $facets->topSkills(30),
             'companies' => $facets->topCompanies(12),
             'locations' => $facets->topLocations(8),
+            'questions' => array_slice(array_values($helpCenter->all()), 0, 4),
         ]);
     }
 
