@@ -36,7 +36,7 @@ return [
     // Fast, browser-free sources. Add naukri, foundit, indeed ... only if Playwright is installed on the server.
     // Naukri, NaukriGulf, Indeed, SimplyHired, Wellfound and LinkedIn are left out on purpose: their terms forbid
     // automated access and they block bots. Adzuna, Jooble and Michael Page bring in jobs from other countries.
-    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,themuse,remotive,jobicy,hnhiring,adzuna,jooble,builtin,instahyre,shine,michaelpage,workingnomads,arbeitsagentur'),
+    'sites' => env('JOBSCRAPER_SITES', 'ats,remoteok,weworkremotely,arbeitnow,himalayas,remotive,jobicy,hnhiring,adzuna,jooble,builtin,shine,michaelpage,workingnomads'),
 
     // Adzuna API countries, comma separated (in,gb,us,sg,au,ca,de,nl,...). The first gets every page, the rest page 1.
     'adzuna_countries' => env('JOBSCRAPER_ADZUNA_COUNTRIES', 'in'),
