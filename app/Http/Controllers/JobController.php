@@ -96,7 +96,7 @@ class JobController extends Controller
 
     public function show(Request $request, JobListing $job, VisitorCounter $counter): View
     {
-        abort_unless($job->is_active, 410, 'This job is no longer available.');
+        abort_unless($job->isLive(), 410, 'This job is no longer available.');
 
         $counter->countJobView($request, $job);
         $job->load('skills');
@@ -111,7 +111,7 @@ class JobController extends Controller
 
     public function insights(JobListing $job, RoleInsights $insights): View
     {
-        abort_unless($job->is_active, 410, 'This job is no longer available.');
+        abort_unless($job->isLive(), 410, 'This job is no longer available.');
 
         $job->load('skills');
 

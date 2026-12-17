@@ -36,7 +36,7 @@ class JobFacets
         $rows = Cache::remember("facets.skills.{$limit}", self::TTL_SECONDS, fn () => DB::table('skills')
             ->join('job_listing_skill', 'skills.id', '=', 'job_listing_skill.skill_id')
             ->join('job_listings', 'job_listings.id', '=', 'job_listing_skill.job_listing_id')
-            ->where('job_listings.is_active', true)
+            ->whereIn('job_listings.id', JobListing::active()->select('id'))
             ->select('skills.name', 'skills.slug', DB::raw('count(*) as total'))
             ->groupBy('skills.id', 'skills.name', 'skills.slug')
             ->orderByDesc('total')

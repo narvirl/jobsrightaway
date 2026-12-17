@@ -72,9 +72,10 @@ class ScrapedJobsTable
                 SelectFilter::make('status')
                     ->options(['live' => 'Live', 'hidden' => 'Hidden', 'expired' => 'Expired'])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
-                        'live' => $query->where('is_active', true)->whereNull('hidden_at'),
+                        'live' => $query->active()->whereNull('hidden_at'),
                         'hidden' => $query->whereNotNull('hidden_at'),
-                        'expired' => $query->where('is_active', false)->whereNull('hidden_at'),
+                        'expired' => $query->whereNull('hidden_at')->where(fn (Builder $expired) => $expired->where('is_active', false)
+                            ->orWhere(fn (Builder $old) => $old->postedBefore(JobListing::oldestLiveDate()))),
                         default => $query,
                     }),
                 SelectFilter::make('source')
@@ -154,7 +155,7 @@ class ScrapedJobsTable
     {
         return match (true) {
             $record->isHidden() => 'Hidden',
-            $record->is_active => 'Live',
+            $record->isLive() => 'Live',
             default => 'Expired',
         };
     }

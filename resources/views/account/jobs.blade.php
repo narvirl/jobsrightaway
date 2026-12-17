@@ -10,7 +10,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h2 class="text-lg font-bold">
-                            @if ($job->is_active)
+                            @if ($job->isLive())
                                 <a href="{{ route('jobs.show', $job) }}" class="hover:text-brand-600">{{ $job->title }}</a>
                             @else
                                 {{ $job->title }}

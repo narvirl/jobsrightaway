@@ -117,11 +117,17 @@ class JobImporter
                 'posted_at' => $this->date((string) ($row['posted'] ?? '')) ?? now()->toDateString(),
             ]);
 
+            // A job first seen when already older than the age limit would only be switched off again.
+            if ($isNew && $job->isPastMaxAge()) {
+                return 'skipped';
+            }
+
             // An admin's edits and hides win over the scraper: only note that the job is still listed.
             if ($job->edited_at !== null) {
                 $attributes = Arr::only($attributes, ['last_seen_at', 'is_active']);
             }
-            $attributes['is_active'] = $job->hidden_at === null;
+            // The posting date is kept from the first import, so seeing an old job again never brings it back.
+            $attributes['is_active'] = $job->hidden_at === null && ! $job->isPastMaxAge();
 
             $job->fill($attributes)->save();
 
@@ -134,7 +140,7 @@ class JobImporter
     }
 
     /**
-     * Deactivate listings the scraper hasn't seen for a while, or that are simply too old.
+     * Deactivate listings the scraper hasn't seen for a while, or that were posted longer ago than max_age_days.
      */
     public function expireStale(): int
     {
@@ -144,7 +150,7 @@ class JobImporter
                 // Employer posts are never "seen" by the scraper, so only their age expires them.
                 $query->where(fn ($scraped) => $scraped->where('source', '!=', JobListing::DIRECT_SOURCE)
                     ->where('last_seen_at', '<', now()->subDays((int) config('jobscraper.expire_after_days'))))
-                    ->orWhere('posted_at', '<', now()->subDays((int) config('jobscraper.max_age_days'))->toDateString());
+                    ->orWhere(fn ($old) => $old->postedBefore(JobListing::oldestLiveDate()));
             })
             ->update(['is_active' => false]);
     }

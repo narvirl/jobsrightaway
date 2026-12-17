@@ -18,7 +18,7 @@ class ApplyController extends Controller
      */
     public function review(Request $request, JobListing $job): View|RedirectResponse
     {
-        abort_unless($job->is_active, 410, 'This job is no longer available.');
+        abort_unless($job->isLive(), 410, 'This job is no longer available.');
 
         $profile = $request->user()?->profile;
 

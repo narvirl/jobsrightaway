@@ -94,7 +94,8 @@ return [
     // Hide listings not seen in a scrape for this many days, or posted longer ago than max_age_days.
     'expire_after_days' => (int) env('JOBSCRAPER_EXPIRE_AFTER_DAYS', 10),
 
-    'max_age_days' => (int) env('JOBSCRAPER_MAX_AGE_DAYS', 60),
+    // Jobs expire this many days after their original posting date (the import date when the source gave none).
+    'max_age_days' => (int) env('JOBSCRAPER_MAX_AGE_DAYS', 30),
 
     // Keep this many scrape output files.
     'keep_files' => 14,
