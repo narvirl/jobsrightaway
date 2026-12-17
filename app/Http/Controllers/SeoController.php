@@ -16,6 +16,8 @@ class SeoController extends Controller
 {
     private const JOBS_PER_SITEMAP = 5000;
 
+    private const MAX_COMPANY_PAGES = 1000;
+
     /**
      * Authorised Digital Sellers file. Built from ADSENSE_CLIENT plus any extra seller lines.
      */
@@ -71,7 +73,6 @@ class SeoController extends Controller
             'Disallow: /search/',
             'Disallow: /*?q=',
             'Disallow: /*&q=',
-            'Disallow: /*?*page=',
             'Disallow: /*?*sort=',
             'Disallow: /*?*location=',
         ];
@@ -145,10 +146,23 @@ class SeoController extends Controller
 
             // Skills without their own landing page keep their search URL.
             foreach ($facets->topSkills(30) as $skill) {
-                if (! $landings->matching(['skills' => [$skill->slug]])) {
+                if ($skill->total >= LandingPages::MIN_INDEXABLE_JOBS && ! $landings->matching(['skills' => [$skill->slug]])) {
                     $urls[] = ['loc' => route('jobs.index', ['skills' => [$skill->slug]]), 'lastmod' => $jobsChanged, 'priority' => '0.6', 'changefreq' => 'daily'];
                 }
             }
+
+            // Company pages that are indexed: enough live jobs to be worth a search result.
+            JobListing::active()
+                ->where('company', '!=', 'Confidential')
+                ->selectRaw('company, count(*) as total, max(updated_at) as latest')
+                ->groupBy('company')
+                ->havingRaw('count(*) >= ?', [LandingPages::MIN_INDEXABLE_JOBS])
+                ->orderByDesc('total')
+                ->limit(self::MAX_COMPANY_PAGES)
+                ->get()
+                ->each(function (JobListing $row) use (&$urls) {
+                    $urls[] = ['loc' => route('jobs.index', ['company' => $row->company]), 'lastmod' => Carbon::parse($row->latest)->toAtomString(), 'priority' => '0.5', 'changefreq' => 'daily'];
+                });
 
             return view('sitemap.urls', ['urls' => $urls])->render();
         });
