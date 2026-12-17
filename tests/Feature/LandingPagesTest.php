@@ -68,6 +68,16 @@ class LandingPagesTest extends TestCase
             ->assertSee('href="'.route('landing', 'remote-ai-jobs').'"', false);
     }
 
+    public function test_qa_and_testing_jobs_have_their_own_landing_pages(): void
+    {
+        JobListing::factory()->count(3)->create(['category' => JobCategory::Qa, 'work_mode' => WorkMode::Remote, 'is_india' => true]);
+
+        $this->get('/qa-testing-jobs')->assertOk()->assertSee('QA and software testing jobs');
+        $this->get('/remote-qa-testing-jobs')->assertOk()->assertSee('Remote QA and software testing jobs');
+        $this->get('/qa-testing-jobs-in-india')->assertOk()->assertSee('QA and software testing jobs in India');
+        $this->get('/selenium-jobs')->assertOk()->assertSee('Selenium testing jobs');
+    }
+
     public function test_every_landing_page_has_a_unique_url_and_heading(): void
     {
         $pages = app(LandingPages::class)->all();

@@ -38,19 +38,23 @@ class JobClassifier
         'Computer Vision' => 'computer vision', 'Data Analysis' => 'data analysis|data analytics', 'Power BI' => 'power ?bi',
         'Tableau' => 'tableau', 'Excel' => 'excel', 'Figma' => 'figma', 'UI/UX' => 'ui\/ux|ux design|user experience',
         'Selenium' => 'selenium', 'Cypress' => 'cypress', 'Playwright' => 'playwright', 'Jest' => 'jest',
+        'Appium' => 'appium', 'JMeter' => 'jmeter', 'Postman' => 'postman', 'TestNG' => 'testng', 'Cucumber' => 'cucumber',
+        'Manual Testing' => 'manual test(?:ing|er)', 'Test Automation' => 'test automation|automation test(?:ing|er)?',
+        'API Testing' => 'api testing',
         'Salesforce' => 'salesforce', 'SAP' => 'sap', 'Blockchain' => 'blockchain|web3|solidity',
         'SEO' => 'seo', 'Agile' => 'agile|scrum', 'Microservices' => 'microservices',
     ];
 
     /**
      * Specific categories first so "Data Engineer" lands in Data, not generic Engineering, and
-     * "Flutter Tech Lead" lands in Mobile. Sales, marketing and support titles are matched before
-     * Management so "Account Manager" stays in Sales.
+     * "Flutter Tech Lead" lands in Mobile. Security comes before QA so "Penetration Tester" stays in
+     * Security, and QA before Mobile so "Mobile QA Engineer" lands in QA. Sales, marketing and support
+     * titles are matched before Management so "Account Manager" stays in Sales.
      *
      * @var list<JobCategory>
      */
     private const CATEGORY_PRIORITY = [
-        JobCategory::Ai, JobCategory::Mobile, JobCategory::Security, JobCategory::Qa, JobCategory::DevOps,
+        JobCategory::Ai, JobCategory::Security, JobCategory::Qa, JobCategory::Mobile, JobCategory::DevOps,
         JobCategory::Data, JobCategory::Design, JobCategory::Marketing, JobCategory::Sales, JobCategory::Support,
         JobCategory::Management, JobCategory::Product, JobCategory::Engineering,
     ];
