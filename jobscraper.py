@@ -430,6 +430,11 @@ def scrape_hiringcafe(f, a):
 # ============================================================ IT keyword sets
 IT_CORE = ["software engineer", "developer", "devops", "data engineer",
            "qa engineer", "full stack", "mobile developer", "cloud engineer"]
+# QA and testing, manual and automation. Each query costs one call per Jooble country key and up to
+# --pages Adzuna calls, so keep this list short: with the default priority queries a run makes
+# 27 searches, inside both per-run budgets (90 calls per Jooble country key, 100 Adzuna calls).
+QA_QUERIES = ["manual tester", "automation tester", "test engineer", "sdet", "qa automation engineer",
+              "selenium tester", "performance tester", "qa lead"]
 IT_TERMS = ["software", "developer", "engineer", "devops", "sre", "data scientist",
             "data engineer", "machine learning", "qa", "sdet", "android", "ios", "flutter",
             "react", "node", "java", "python", ".net", "golang", "cloud", "full stack",
@@ -437,7 +442,9 @@ IT_TERMS = ["software", "developer", "engineer", "devops", "sre", "data scientis
             "programmer", "architect", "ui/ux", "database", "dba", "sysadmin", "it support",
             "ai ", "ai/", "artificial intelligence", "llm", "genai", "generative ai", "mlops",
             "mobile", "react native", "kotlin", "swift", "manager", "head of", "director",
-            "tech lead", "team lead", "product owner", "scrum master"]
+            "tech lead", "team lead", "product owner", "scrum master",
+            # QA: want() also matches a term's first word alone, so no "test ..." or "quality ..." phrases here
+            "tester", "testing", "selenium", "appium", "playwright", "cypress"]
 
 
 def want(a, *texts):
@@ -1272,7 +1279,7 @@ API_SITES = ["ats", "hnhiring", "remoteok", "weworkremotely", "arbeitnow", "hima
 def main():
     ap = argparse.ArgumentParser(description="Scrape IT job postings from 30+ sources")
     ap.add_argument("-q", "--query", default="", help='comma-separated, e.g. "flutter developer,android developer"')
-    ap.add_argument("--all-it", action="store_true", help="broad IT sweep (developer, devops, data, QA, cloud...)")
+    ap.add_argument("--all-it", action="store_true", help="broad IT sweep (developer, devops, data, QA and testing, cloud...)")
     ap.add_argument("-l", "--location", default="", help="e.g. India, Bangalore, Dubai, Remote")
     ap.add_argument("--strict-location", action="store_true", help="also filter bulk feeds/ATS boards by location")
     ap.add_argument("--sites", default="all", help="comma list, 'all', or 'api' (fast group). Available: " + ",".join(SCRAPERS))
@@ -1304,7 +1311,7 @@ def main():
     priority = [q.strip() for q in a.query.split(",") if q.strip()]
     if a.all_it:
         # -q with --all-it: search the given (priority) queries first, then the broad IT sweep.
-        a.queries = list(dict.fromkeys(priority + IT_CORE))
+        a.queries = list(dict.fromkeys(priority + IT_CORE + QA_QUERIES))
         a.match_terms = list(dict.fromkeys([q.lower() for q in priority] + IT_TERMS))
     elif priority:
         a.queries = priority

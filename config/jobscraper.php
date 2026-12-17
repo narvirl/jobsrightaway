@@ -46,7 +46,8 @@ return [
 
     // Most Jooble API calls per scrape. The key's 100 calls a day are shared with the sponsored jobs
     // (services.jooble.daily_limit), so keep the two together at or under 100.
-    // One call per query and location (100 jobs each): 20 queries x India and the UAE.
+    // One call per query and location (100 jobs each): 27 queries (with the QA and testing ones) x India and the UAE.
+    // Each JOOBLE_COUNTRY_KEYS key has its own budget (--jooble-country-max-calls, 90), one call per query.
     'jooble_max_calls' => (int) env('JOBSCRAPER_JOOBLE_MAX_CALLS', 40),
 
     // Jooble locations searched for every query (when no location is set), comma separated.

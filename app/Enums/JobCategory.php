@@ -67,8 +67,8 @@ enum JobCategory: string
     public function keywords(): array
     {
         return match ($this) {
-            self::Security => ['security', 'cyber', 'pentest', 'soc analyst', 'infosec'],
-            self::Qa => ['qa', 'quality assurance', 'sdet', 'test engineer', 'tester', 'automation test'],
+            self::Security => ['security', 'cyber', 'pentest', 'penetration', 'soc analyst', 'infosec'],
+            self::Qa => ['qa', 'qe', 'quality assurance', 'quality analyst', 'quality engineer', 'sdet', 'test engineer', 'test analyst', 'test lead', 'test manager', 'test architect', 'tester', 'testers', 'testing', 'automation test', 'test automation', 'selenium', 'appium'],
             self::DevOps => ['devops', 'sre', 'site reliability', 'cloud', 'platform engineer', 'infrastructure', 'sysadmin', 'kubernetes'],
             self::Ai => ['ai', 'a.i.', 'artificial intelligence', 'machine learning', 'ml', 'mlops', 'llm', 'llms', 'genai', 'gen ai', 'generative ai', 'deep learning', 'nlp', 'computer vision', 'research scientist', 'prompt engineer'],
             self::Data => ['data', 'analytics', 'analyst', 'scientist', 'bi developer'],

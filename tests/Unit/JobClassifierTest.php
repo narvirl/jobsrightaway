@@ -65,6 +65,27 @@ class JobClassifierTest extends TestCase
         $this->assertSame(JobCategory::Engineering, $this->classifier->category('Backend Engineer', 'ai, management'));
     }
 
+    public function test_manual_and_automation_testing_roles_land_in_qa(): void
+    {
+        foreach (['Manual Tester', 'Senior QA Automation Engineer', 'SDET', 'Automation Test Engineer', 'Selenium Tester',
+            'Performance Test Engineer', 'QA Lead', 'Test Analyst', 'Quality Assurance Analyst', 'Mobile QA Engineer',
+            'Android App Tester', 'Software Testing Engineer'] as $title) {
+            $this->assertSame(JobCategory::Qa, $this->classifier->category($title), $title);
+        }
+
+        $this->assertSame(JobCategory::Security, $this->classifier->category('Penetration Tester'));
+        $this->assertSame(JobCategory::Mobile, $this->classifier->category('Android Developer'));
+    }
+
+    public function test_testing_tools_are_skills(): void
+    {
+        $skills = $this->classifier->skills('QA Engineer', '', 'Manual testing and test automation with Selenium, Appium, JMeter and Postman.');
+
+        foreach (['Manual Testing', 'Test Automation', 'Selenium', 'Appium', 'JMeter', 'Postman'] as $skill) {
+            $this->assertContains($skill, $skills);
+        }
+    }
+
     public function test_india_detection_and_rank_score(): void
     {
         $this->assertTrue($this->classifier->isIndia('Bengaluru, Karnataka'));

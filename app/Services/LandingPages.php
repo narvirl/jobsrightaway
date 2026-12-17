@@ -37,13 +37,14 @@ class LandingPages
     ];
 
     /** Categories that also get "remote ..." and "... in India" pages. */
-    private const COMBINED_CATEGORIES = ['ai', 'mobile', 'engineering', 'data', 'devops', 'management'];
+    private const COMBINED_CATEGORIES = ['ai', 'mobile', 'engineering', 'data', 'devops', 'management', 'qa'];
 
-    /** Skill slug (as stored) => [display name, URL word], for skill pages. */
+    /** Skill slug (as stored) => [display name, URL word, role words (default "developer")], for skill pages. */
     private const SKILLS = [
         'flutter' => ['Flutter', 'flutter'], 'react' => ['React', 'react'], 'python' => ['Python', 'python'],
         'java' => ['Java', 'java'], 'javascript' => ['JavaScript', 'javascript'], 'typescript' => ['TypeScript', 'typescript'],
         'android' => ['Android', 'android'], 'ios' => ['iOS', 'ios'], 'kotlin' => ['Kotlin', 'kotlin'], 'go' => ['Go', 'golang'],
+        'selenium' => ['Selenium', 'selenium', 'testing'], 'playwright' => ['Playwright', 'playwright', 'testing'], 'appium' => ['Appium', 'appium', 'testing'],
     ];
 
     /** Skills that also get "remote ..." and "... in India" pages. */
@@ -259,12 +260,14 @@ class LandingPages
             }
         }
 
-        foreach (self::SKILLS as $skill => [$name, $word]) {
-            $add("{$word}-jobs", "{$name} developer jobs", ['skills' => [$skill]], "skill:{$skill}");
+        foreach (self::SKILLS as $skill => $details) {
+            [$name, $word] = $details;
+            $role = $details[2] ?? 'developer';
+            $add("{$word}-jobs", "{$name} {$role} jobs", ['skills' => [$skill]], "skill:{$skill}");
 
             if (in_array($skill, self::COMBINED_SKILLS, true)) {
-                $add("remote-{$word}-jobs", "remote {$name} developer jobs", ['skills' => [$skill], 'mode' => [WorkMode::Remote->value]], "skill:{$skill}");
-                $add("{$word}-jobs-in-india", "{$name} developer jobs in India", ['skills' => [$skill], 'india' => true], "skill:{$skill}");
+                $add("remote-{$word}-jobs", "remote {$name} {$role} jobs", ['skills' => [$skill], 'mode' => [WorkMode::Remote->value]], "skill:{$skill}");
+                $add("{$word}-jobs-in-india", "{$name} {$role} jobs in India", ['skills' => [$skill], 'india' => true], "skill:{$skill}");
             }
         }
 
