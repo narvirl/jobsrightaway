@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ReviewStatus;
 use App\Enums\WorkMode;
 use App\Models\JobListing;
+use App\Models\Skill;
 use App\Services\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -123,6 +124,9 @@ class SeoTest extends TestCase
             ->assertSee('<meta name="robots" content="index', false)
             ->assertSee('<link rel="canonical" href="'.route('landing', 'data-jobs').'"', false);
 
+        $rust = Skill::create(['name' => 'Rust', 'slug' => 'rust']);
+        JobListing::factory()->count(3)->create()->each(fn (JobListing $job) => $job->skills()->attach($rust));
+
         $this->get('/jobs?skills[]=rust')
             ->assertOk()
             ->assertSee('<meta name="robots" content="index', false);
@@ -132,6 +136,64 @@ class SeoTest extends TestCase
             ->assertSee('<link rel="canonical" href="'.route('jobs.index').'"', false);
 
         $this->get(route('profile.step', 1))->assertSee('noindex, nofollow', false);
+    }
+
+    public function test_company_pages_are_indexed_once_they_have_enough_jobs(): void
+    {
+        JobListing::factory()->count(3)->create(['company' => 'Acme']);
+        JobListing::factory()->create(['company' => 'Tiny Co']);
+
+        $this->get(route('jobs.index', ['company' => 'Acme']))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="index', false)
+            ->assertSee('<link rel="canonical" href="'.e(route('jobs.index', ['company' => 'Acme'])).'"', false)
+            ->assertSee('<title>Jobs at Acme', false);
+
+        $this->get(route('jobs.index', ['company' => 'Tiny Co']))
+            ->assertSee('<meta name="robots" content="noindex, follow"', false);
+
+        $this->get('/sitemaps/pages.xml')
+            ->assertSee(e(route('jobs.index', ['company' => 'Acme'])), false)
+            ->assertDontSee('Tiny', false);
+    }
+
+    public function test_near_empty_skill_searches_stay_out_of_the_index_and_the_sitemap(): void
+    {
+        $go = Skill::create(['name' => 'Elixir', 'slug' => 'elixir']);
+        JobListing::factory()->create()->skills()->attach($go);
+
+        $this->get('/jobs?skills[]=elixir')->assertSee('<meta name="robots" content="noindex, follow"', false);
+        $this->get('/sitemaps/pages.xml')->assertDontSee('elixir', false);
+    }
+
+    public function test_paginated_listings_get_their_own_canonical_and_title(): void
+    {
+        JobListing::factory()->count(45)->create(['company' => 'Acme']);
+
+        $this->get(route('jobs.index', ['page' => 2]))
+            ->assertSee('<link rel="canonical" href="'.e(route('jobs.index', ['page' => 2])).'"', false)
+            ->assertSee('<title>Page 2: ', false);
+
+        $this->get(route('companies.index', ['page' => 1]))
+            ->assertSee('<link rel="canonical" href="'.route('companies.index').'"', false);
+    }
+
+    public function test_same_title_jobs_at_one_company_get_different_page_titles(): void
+    {
+        $pune = JobListing::factory()->create(['company' => 'Acme', 'title' => 'QA Engineer', 'location' => 'Pune']);
+        JobListing::factory()->create(['company' => 'Acme', 'title' => 'QA Engineer', 'location' => 'Delhi']);
+        $solo = JobListing::factory()->create(['company' => 'Acme', 'title' => 'Designer', 'location' => 'Pune']);
+
+        $this->assertSame('QA Engineer (Pune) at Acme', $pune->pageTitle());
+        $this->assertSame('Designer at Acme', $solo->pageTitle());
+    }
+
+    public function test_job_page_does_not_send_crawlers_to_the_noindex_apply_steps(): void
+    {
+        $job = JobListing::factory()->create();
+
+        $this->get(route('jobs.show', $job))
+            ->assertSee('href="'.route('jobs.insights', $job).'" rel="nofollow"', false);
     }
 
     public function test_job_page_has_job_posting_structured_data(): void
@@ -159,6 +221,7 @@ class SeoTest extends TestCase
         }
 
         $response->assertDontSee('Disallow: /help');
+        $response->assertDontSee('page=');
     }
 
     public function test_every_public_page_has_one_h1_and_complete_share_tags(): void

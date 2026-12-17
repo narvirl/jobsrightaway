@@ -3,7 +3,7 @@
     $splitAt = min(2, max(1, count($paragraphs) - 1));
 @endphp
 
-<x-layout ogType="article" :canonical="route('jobs.show', $job)" :analytics-events="[['view_job', ['job_slug' => $job->slug, 'company' => $job->company, 'job_source' => $job->source, 'job_category' => $job->category?->value]]]" :title="$job->title.' at '.$job->company" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
+<x-layout ogType="article" :canonical="route('jobs.show', $job)" :analytics-events="[['view_job', ['job_slug' => $job->slug, 'company' => $job->company, 'job_source' => $job->source, 'job_category' => $job->category?->value]]]" :title="$job->pageTitle()" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
     <x-slot:head>
         @php
         $breadcrumbSchema = json_encode([
@@ -66,7 +66,7 @@
                     <p class="text-sm text-ink-500">Posted {{ $job->posted_at?->diffForHumans() ?? 'recently' }} · {{ number_format($job->views) }} {{ \Illuminate\Support\Str::plural('view', $job->views) }} · {{ number_format($job->apply_clicks) }} {{ \Illuminate\Support\Str::plural('apply click', $job->apply_clicks) }}</p>
                     <div class="flex items-center gap-3">
                         <x-save-button :job="$job" class="[&_button]:size-11 [&>a]:size-11" />
-                        <a href="{{ route('jobs.insights', $job) }}" class="btn-primary px-7 py-3 text-base">Continue to apply →</a>
+                        <a href="{{ route('jobs.insights', $job) }}" rel="nofollow" class="btn-primary px-7 py-3 text-base">Continue to apply →</a>
                     </div>
                 </div>
             </header>
@@ -109,7 +109,7 @@
                     <p class="font-display text-xl font-extrabold">Prepare before you apply</p>
                     <p class="text-sm text-ink-700">A quick skills checklist and common interview questions for this role.</p>
                 </div>
-                <a href="{{ route('jobs.insights', $job) }}" class="btn-dark shrink-0 px-7 py-3">Continue →</a>
+                <a href="{{ route('jobs.insights', $job) }}" rel="nofollow" class="btn-dark shrink-0 px-7 py-3">Continue →</a>
             </div>
 
             @if ($similar->isNotEmpty())

@@ -25,6 +25,11 @@
         default => $headingText,
     };
     $pageTitle = $heading === 'All jobs' ? 'Latest tech jobs in India and remote' : $headingText;
+    if (! empty($filters['company']) && $heading === $filters['company']) {
+        $headingText = 'Jobs at '.$filters['company'];
+        $pageTitle = $headingText;
+        $descriptionSubject = 'open jobs at '.$filters['company'];
+    }
     $landingFaqs = [];
     $metaDescription = 'Browse '.number_format($jobs->total()).' '.$descriptionSubject.', refreshed daily. Filter by location, job type, work mode, experience and skills.';
     if ($landing) {
@@ -59,6 +64,10 @@
         }
         $landingFaqs[] = ['question' => 'How do I apply for these jobs?', 'answer' => 'Open a job and press Apply. You finish the application on the employer’s own site or the job board where it was first posted. Searching and applying through '.config('seo.name').' is free, and we never charge candidates.'];
         $landingFaqs[] = ['question' => 'Can I get new '.$phrase.' by email?', 'answer' => 'Yes. Set up a free job alert with your skills and choose daily or weekly emails. You can stop them with one click.'];
+    }
+    if ($jobs->currentPage() > 1) {
+        $pageTitle = 'Page '.$jobs->currentPage().': '.$pageTitle;
+        $metaDescription = 'Page '.$jobs->currentPage().' of '.$jobs->lastPage().'. '.$metaDescription;
     }
     $activeCount = collect(['location', 'type', 'mode', 'level', 'category', 'skills', 'posted', 'salary', 'india', 'company'])
         ->sum(fn ($key) => count(array_filter((array) ($filters[$key] ?? []))));
