@@ -29,7 +29,7 @@ class EditScrapedJob extends EditRecord
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->color('gray')
                 ->url(fn (JobListing $record): string => route('jobs.show', $record), shouldOpenInNewTab: true)
-                ->visible(fn (JobListing $record): bool => $record->is_active),
+                ->visible(fn (JobListing $record): bool => $record->isLive()),
             ScrapedJobsTable::hideAction(),
             ScrapedJobsTable::unhideAction(),
             Action::make('useScrapedData')

@@ -1,9 +1,9 @@
 <x-account-shell title="Saved jobs" :subtitle="$jobs->total().' '.\Illuminate\Support\Str::plural('job', $jobs->total()).' saved'">
     <div class="grid gap-4">
         @forelse ($jobs as $job)
-            <div @class(['relative', 'opacity-60' => ! $job->is_active])>
+            <div @class(['relative', 'opacity-60' => ! $job->isLive()])>
                 <x-job-card :job="$job" />
-                @unless ($job->is_active)
+                @unless ($job->isLive())
                     <span class="chip absolute bottom-4 left-20 border-red-100 bg-red-50 text-red-700">No longer available</span>
                 @endunless
             </div>

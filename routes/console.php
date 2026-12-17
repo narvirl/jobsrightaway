@@ -20,6 +20,13 @@ Schedule::command('jobs:scrape --queued')
     ->runInBackground()
     ->appendOutputTo(storage_path('logs/scraper.log'));
 
+// Take expired jobs off the site even on days the scrape fails. Listings already hide them by age; this
+// switches them off for good so admin counts, saved jobs and job pages (410) agree. The server cron is hourly.
+Schedule::command('jobs:expire')
+    ->hourly()
+    ->withoutOverlapping(30)
+    ->appendOutputTo(storage_path('logs/expire.log'));
+
 // Job alert emails go out after the morning scrape has landed.
 Schedule::command('alerts:send daily')
     ->dailyAt(config('jobscraper.alerts_at'))

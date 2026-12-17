@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 
@@ -104,9 +105,43 @@ class JobListing extends Model
     public function unhide(): void
     {
         $isFresh = ($this->last_seen_at === null || $this->last_seen_at->gte(now()->subDays((int) config('jobscraper.expire_after_days'))))
-            && ($this->posted_at === null || $this->posted_at->gte(now()->subDays((int) config('jobscraper.max_age_days'))->startOfDay()));
+            && ! $this->isPastMaxAge();
 
         $this->update(['hidden_at' => null, 'is_active' => $isFresh]);
+    }
+
+    /**
+     * The oldest posting date still shown on the site: jobs posted before it have expired.
+     */
+    public static function oldestLiveDate(): Carbon
+    {
+        return now()->subDays((int) config('jobscraper.max_age_days'))->startOfDay();
+    }
+
+    /**
+     * The day the job was first posted: its source's date, or the day it reached the site when the source gave none.
+     */
+    public function originallyPostedOn(): ?Carbon
+    {
+        return $this->posted_at ?? $this->created_at;
+    }
+
+    /**
+     * Whether the job was posted longer ago than the site keeps jobs (max_age_days), so it has expired.
+     */
+    public function isPastMaxAge(): bool
+    {
+        $postedOn = $this->originallyPostedOn();
+
+        return $postedOn !== null && $postedOn->lt(self::oldestLiveDate());
+    }
+
+    /**
+     * Whether the job is on the site: active and not past the age limit, even before `jobs:expire` has run.
+     */
+    public function isLive(): bool
+    {
+        return (bool) $this->is_active && ! $this->isPastMaxAge();
     }
 
     public function isDirectPost(): bool
@@ -151,7 +186,7 @@ class JobListing extends Model
      */
     public function shouldBeSearchable(): bool
     {
-        return (bool) $this->is_active;
+        return $this->isLive();
     }
 
     /**
@@ -163,10 +198,38 @@ class JobListing extends Model
         $this->save();
     }
 
+    /**
+     * Jobs shown on the site. The age check keeps expired jobs off the site even before `jobs:expire` has
+     * switched them off.
+     */
     #[Scope]
     protected function active(Builder $query): void
     {
-        $query->where('is_active', true);
+        $query->where($query->qualifyColumn('is_active'), true)->postedSince(self::oldestLiveDate());
+    }
+
+    /**
+     * Jobs originally posted on or after the given day (the import day stands in for a missing posting date).
+     */
+    #[Scope]
+    protected function postedSince(Builder $query, Carbon $day): void
+    {
+        $postedAt = $query->qualifyColumn('posted_at');
+
+        $query->where(fn (Builder $posted) => $posted->where($postedAt, '>=', $day->toDateString())
+            ->orWhere(fn (Builder $undated) => $undated->whereNull($postedAt)->where($query->qualifyColumn('created_at'), '>=', $day)));
+    }
+
+    /**
+     * Jobs originally posted before the given day: the ones the age limit expires.
+     */
+    #[Scope]
+    protected function postedBefore(Builder $query, Carbon $day): void
+    {
+        $postedAt = $query->qualifyColumn('posted_at');
+
+        $query->where(fn (Builder $posted) => $posted->where($postedAt, '<', $day->toDateString())
+            ->orWhere(fn (Builder $undated) => $undated->whereNull($postedAt)->where($query->qualifyColumn('created_at'), '<', $day)));
     }
 
     /**
