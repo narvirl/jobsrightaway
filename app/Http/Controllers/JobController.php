@@ -75,13 +75,14 @@ class JobController extends Controller
     private function listing(Request $request, array $filters, JobFacets $facets, JobSearch $search, ?array $landing = null): View
     {
         $sort = $filters['sort'] ?? (empty($filters['q']) ? 'recommended' : 'relevant');
+        $jobs = $search->paginate($filters, $sort, 20)->withQueryString();
 
         return view('jobs.index', [
-            'jobs' => $search->paginate($filters, $sort, 20)->withQueryString(),
+            'jobs' => $jobs,
             'filters' => $filters,
             'sort' => $sort,
             'landing' => $landing,
-            'seo' => $landing ? $this->landingSeo($request, $landing) : $this->listingSeo($request, $filters),
+            'seo' => $landing ? $this->landingSeo($request, $landing) : $this->listingSeo($request, $filters, $jobs->total()),
             'facets' => [
                 'category' => $facets->counts('category'),
                 'job_type' => $facets->counts('job_type'),
@@ -137,26 +138,32 @@ class JobController extends Controller
     }
 
     /**
-     * Index simple landing pages (one category, skill, type or mode); keep filter combinations
-     * out of the index so search engines don't crawl thousands of near-duplicate pages.
+     * Index simple listing pages (one category, skill, type, work mode or company) that have
+     * enough live jobs to be worth a search result; keep filter combinations and near-empty
+     * pages out of the index so search engines don't crawl thousands of thin duplicates.
      *
      * @param  array<string, mixed>  $filters
      * @return array{canonical: string, robots: string}
      */
-    private function listingSeo(Request $request, array $filters): array
+    private function listingSeo(Request $request, array $filters, int $total): array
     {
         $active = collect($filters)->except(['sort'])->filter(fn ($value) => $value !== null && $value !== '' && $value !== []);
-        $isLanding = $active->count() <= 1
-            && collect($active)->every(fn ($value, $key) => in_array($key, ['category', 'skills', 'type', 'mode', 'india'], true) && count((array) $value) === 1);
+        $isSimpleListing = $active->count() <= 1
+            && $active->every(fn ($value, $key) => in_array($key, ['category', 'skills', 'type', 'mode', 'india', 'company'], true) && count((array) $value) === 1);
 
-        if (! $isLanding) {
+        if (! $isSimpleListing) {
             return ['canonical' => route('jobs.index'), 'robots' => 'noindex, follow'];
         }
 
         $page = max(1, $request->integer('page', 1));
+        $canonical = route('jobs.index', [...$active->all(), ...($page > 1 ? ['page' => $page] : [])]);
+
+        if ($active->isNotEmpty() && $total < LandingPages::MIN_INDEXABLE_JOBS) {
+            return ['canonical' => $canonical, 'robots' => 'noindex, follow'];
+        }
 
         return [
-            'canonical' => route('jobs.index', [...$active->all(), ...($page > 1 ? ['page' => $page] : [])]),
+            'canonical' => $canonical,
             'robots' => 'index, follow, max-image-preview:large, max-snippet:-1',
         ];
     }

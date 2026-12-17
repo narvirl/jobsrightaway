@@ -109,6 +109,27 @@ class JobListing extends Model
         $this->update(['hidden_at' => null, 'is_active' => $isFresh]);
     }
 
+    /**
+     * The page title: "Title at Company", plus the location when the same company has another
+     * live job with the same title, so search engines never see two pages with one title.
+     */
+    public function pageTitle(): string
+    {
+        $title = $this->title.' at '.$this->company;
+
+        if (! $this->location) {
+            return $title;
+        }
+
+        $hasTwin = static::query()->active()
+            ->whereKeyNot($this->getKey())
+            ->where('company', $this->company)
+            ->where('title', $this->title)
+            ->exists();
+
+        return $hasTwin ? $this->title.' ('.$this->location.') at '.$this->company : $title;
+    }
+
     public function isDirectPost(): bool
     {
         return $this->source === self::DIRECT_SOURCE;
