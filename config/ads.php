@@ -37,24 +37,26 @@ return [
     'ads_txt_extra' => array_filter(array_map('trim', explode(';', (string) env('ADS_TXT_EXTRA', '')))),
 
     /*
-    | Which network fills the placements: "adsense" (default) or "adsterra".
-    | Use "adsterra" while AdSense is still reviewing the site. The AdSense
+    | Which network fills the placements: "adsense" or "adsterra". Outside
+    | local and testing it defaults to "adsterra" while AdSense reviews the
+    | site; set ADS_PROVIDER=adsense once AdSense approves it. The AdSense
     | script and meta tag stay in the page either way, so the review and
     | Auto ads carry on; only the placements switch network.
     */
-    'provider' => env('ADS_PROVIDER', 'adsense'),
+    'provider' => env('ADS_PROVIDER') ?: (in_array(env('APP_ENV'), ['local', 'testing'], true) ? 'adsense' : 'adsterra'),
 
     'adsterra' => [
         // The script src of Adsterra's banner code with the banner key replaced by {key},
         // e.g. https://bicea.org/22/{key} or https://www.highperformanceformat.com/{key}/invoke.js.
-        'script_url' => env('ADSTERRA_SCRIPT_URL', 'https://www.highperformanceformat.com/{key}/invoke.js'),
+        'script_url' => env('ADSTERRA_SCRIPT_URL') ?: 'https://bicea.org/22/{key}',
 
-        // Banner key per size, from the "key" in each banner's code. Leave a size empty if unused.
+        // Banner key per size, from the "key" in each banner's code. The defaults are the site's own
+        // Adsterra banners (keys are public: they appear in every page's ad code).
         'keys' => [
-            '728x90' => env('ADSTERRA_KEY_728X90'),
+            '728x90' => env('ADSTERRA_KEY_728X90') ?: 'bda9a7184bb3fb2bd3c6f3bf17b68001',
             '468x60' => env('ADSTERRA_KEY_468X60'),
-            '320x50' => env('ADSTERRA_KEY_320X50'),
-            '300x250' => env('ADSTERRA_KEY_300X250'),
+            '320x50' => env('ADSTERRA_KEY_320X50') ?: '68a93f87868a069e004ecc80a18b5496',
+            '300x250' => env('ADSTERRA_KEY_300X250') ?: '8a3d72e0ba296f85ce3c975265390aa5',
             '160x600' => env('ADSTERRA_KEY_160X600'),
             '160x300' => env('ADSTERRA_KEY_160X300'),
         ],
