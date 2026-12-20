@@ -93,6 +93,21 @@ class AdsterraAdsTest extends TestCase
         $this->get(route('help.show', $slug))
             ->assertOk()
             ->assertSee('data-ad="in-article"', false)
-            ->assertSee('data-ad="rectangle"', false);
+            ->assertSee('data-ad="native"', false);
+    }
+
+    public function test_native_banner_shows_once_per_page_under_the_job_description(): void
+    {
+        config(['ads.adsterra.native' => ['key' => 'native1', 'script_url' => 'https://ads.example.com/21/{key}']]);
+        $job = JobListing::factory()->create(['posted_at' => now()]);
+
+        $content = $this->get(route('jobs.show', $job))->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($content, '<div id="container-native1"'));
+        $this->assertStringContainsString('ads.example.com\\/21\\/native1', $content);
+
+        JobListing::factory()->count(3)->create(['posted_at' => now()]);
+        $jobs = $this->get(route('jobs.index'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($jobs, '<div id="container-native1"'));
     }
 }

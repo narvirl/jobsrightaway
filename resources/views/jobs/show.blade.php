@@ -104,6 +104,8 @@
                 @endif
             </section>
 
+            <x-native-ad class="mt-6" />
+
             <div class="mt-6 flex flex-col items-center justify-between gap-4 rounded-card bg-lime-accent p-6 sm:flex-row sm:p-8">
                 <div>
                     <p class="font-display text-xl font-extrabold">Prepare before you apply</p>

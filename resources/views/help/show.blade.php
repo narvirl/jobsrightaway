@@ -69,7 +69,7 @@
         <div class="prose-job mt-10 space-y-10">
             @include('help.articles.'.$article['slug'])
 
-            <x-ad-slot placement="rectangle" />
+            <x-native-ad />
 
             <section>
                 <h2 class="mb-4 text-xl font-bold">Frequently asked questions</h2>

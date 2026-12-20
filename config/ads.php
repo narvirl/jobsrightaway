@@ -61,6 +61,13 @@ return [
             '160x300' => env('ADSTERRA_KEY_160X300'),
         ],
 
+        // Native Banner: a responsive row of ad cards. Adsterra fills one container per page, so it
+        // appears at most once per page (the first <x-native-ad> rendered).
+        'native' => [
+            'key' => env('ADSTERRA_NATIVE_KEY') ?: '1920657d555777463fee810e0382c29e',
+            'script_url' => env('ADSTERRA_NATIVE_SCRIPT_URL') ?: 'https://bicea.org/21/{key}',
+        ],
+
         // Placement => sizes to try on wide (md and up) and narrow screens; the first size with a key wins,
         // so one 300x250 banner alone is enough to fill every placement.
         'placements' => [
