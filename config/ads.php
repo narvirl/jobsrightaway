@@ -70,10 +70,12 @@ return [
             'sidebar' => ['desktop' => ['160x600', '300x250', '160x300'], 'mobile' => ['300x250', '320x50']],
             'in-article' => ['desktop' => ['300x250', '468x60'], 'mobile' => ['300x250', '320x50']],
             'rectangle' => ['desktop' => ['300x250', '160x300'], 'mobile' => ['300x250', '320x50']],
+            // Sticky banner pinned to the bottom of phone screens; nothing on wider screens.
+            'anchor' => ['mobile' => ['320x50']],
         ],
     ],
 
     // Show an in-feed ad after every N job cards on listing pages.
-    'in_feed_every' => 6,
+    'in_feed_every' => 4,
 
 ];

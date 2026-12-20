@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\JobListing;
+use App\Services\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -70,5 +71,28 @@ class AdsterraAdsTest extends TestCase
     public function test_frame_requests_do_not_count_as_site_visitors(): void
     {
         $this->get(route('ads.frame', '300x250'))->assertOk()->assertCookieMissing('jra_visitor');
+    }
+
+    public function test_phones_get_a_closable_sticky_banner_when_a_320x50_key_is_set(): void
+    {
+        $this->get(route('about'))->assertOk()->assertDontSee('id="ad-anchor"', false);
+
+        config(['ads.adsterra.keys.320x50' => 'key320']);
+
+        $this->get(route('about'))
+            ->assertOk()
+            ->assertSee('id="ad-anchor"', false)
+            ->assertSee('data-ad-close="#ad-anchor"', false)
+            ->assertSee('data-ad-frame="'.route('ads.frame', '320x50').'"', false);
+    }
+
+    public function test_help_articles_show_ads(): void
+    {
+        $slug = collect(app(HelpCenter::class)->all())->first()['slug'];
+
+        $this->get(route('help.show', $slug))
+            ->assertOk()
+            ->assertSee('data-ad="in-article"', false)
+            ->assertSee('data-ad="rectangle"', false);
     }
 }

@@ -104,6 +104,13 @@ if (document.readyState === 'complete') {
     window.addEventListener('load', loadAdFrames);
 }
 
+document.addEventListener('click', (event) => {
+    const close = event.target.closest('[data-ad-close]');
+    if (close) {
+        document.querySelector(close.dataset.adClose)?.remove();
+    }
+});
+
 // Header dropdowns (<details data-dropdown>): one open at a time; close on outside click or Escape.
 const dropdowns = [...document.querySelectorAll('details[data-dropdown]')];
 dropdowns.forEach((dropdown) => {

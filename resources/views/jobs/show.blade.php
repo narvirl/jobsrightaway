@@ -118,6 +118,9 @@
                     <div class="mt-5 grid gap-4">
                         @foreach ($similar as $other)
                             <x-job-card :job="$other" />
+                            @if ($loop->iteration === 3 && ! $loop->last)
+                                <x-ad-slot placement="in-feed" />
+                            @endif
                         @endforeach
                     </div>
                 </section>

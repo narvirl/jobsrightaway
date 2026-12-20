@@ -34,6 +34,8 @@
         </div>
     </section>
 
+    <div class="container-page mt-12 max-w-5xl"><x-ad-slot placement="leaderboard" /></div>
+
     <div class="container-page mt-12 grid max-w-5xl gap-6 md:grid-cols-2">
         @foreach ($articles as $article)
             <article class="card p-6">

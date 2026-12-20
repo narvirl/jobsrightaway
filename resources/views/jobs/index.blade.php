@@ -292,6 +292,8 @@
                     </div>
                 @endif
 
+                <x-ad-slot placement="leaderboard" class="mb-4" />
+
                 <div class="grid gap-4">
                     @forelse ($jobs as $job)
                         <x-job-card :job="$job" @class(['animate-rise' => $loop->index >= 2]) style="animation-delay: {{ min($loop->index, 8) * 40 }}ms" />
