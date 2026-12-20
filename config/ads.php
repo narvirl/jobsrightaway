@@ -45,8 +45,9 @@ return [
     'provider' => env('ADS_PROVIDER', 'adsense'),
 
     'adsterra' => [
-        // Host in the script src of Adsterra's banner code, e.g. www.highperformanceformat.com.
-        'host' => env('ADSTERRA_HOST', 'www.highperformanceformat.com'),
+        // The script src of Adsterra's banner code with the banner key replaced by {key},
+        // e.g. https://bicea.org/22/{key} or https://www.highperformanceformat.com/{key}/invoke.js.
+        'script_url' => env('ADSTERRA_SCRIPT_URL', 'https://www.highperformanceformat.com/{key}/invoke.js'),
 
         // Banner key per size, from the "key" in each banner's code. Leave a size empty if unused.
         'keys' => [

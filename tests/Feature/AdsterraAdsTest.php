@@ -18,7 +18,7 @@ class AdsterraAdsTest extends TestCase
             'ads.adsense_client' => 'ca-pub-1234567890',
             'ads.default_slot' => '3333333333',
             'ads.provider' => 'adsterra',
-            'ads.adsterra.host' => 'ads.example.com',
+            'ads.adsterra.script_url' => 'https://ads.example.com/22/{key}',
             'ads.adsterra.keys' => ['728x90' => null, '468x60' => null, '320x50' => null, '300x250' => 'key300', '160x600' => null, '160x300' => null],
         ]);
     }
@@ -55,7 +55,7 @@ class AdsterraAdsTest extends TestCase
             ->assertSee("'key': 'key300'", false)
             ->assertSee("'width': 300", false)
             ->assertSee("'height': 250", false)
-            ->assertSee('src="https://ads.example.com/key300/invoke.js"', false);
+            ->assertSee('<script data-cfasync="false" src="https://ads.example.com/22/key300"></script>', false);
     }
 
     public function test_frame_is_not_found_for_a_size_without_a_key_or_when_adsense_is_the_provider(): void

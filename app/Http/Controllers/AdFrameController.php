@@ -24,7 +24,7 @@ class AdFrameController extends Controller
         return response()
             ->view('ads.adsterra-frame', [
                 'key' => $key,
-                'host' => config('ads.adsterra.host'),
+                'scriptUrl' => str_replace('{key}', rawurlencode($key), config('ads.adsterra.script_url')),
                 'width' => $width,
                 'height' => $height,
             ])

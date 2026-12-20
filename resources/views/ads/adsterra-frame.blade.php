@@ -16,6 +16,6 @@
             'params': {}
         };
     </script>
-    <script src="https://{{ $host }}/{{ rawurlencode($key) }}/invoke.js"></script>
+    <script data-cfasync="false" src="{{ $scriptUrl }}"></script>
 </body>
 </html>
