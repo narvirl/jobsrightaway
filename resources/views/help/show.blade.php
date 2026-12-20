@@ -64,8 +64,12 @@
             <p class="text-lg">{{ $article['answer'] }}</p>
         </div>
 
+        <x-ad-slot placement="in-article" class="mt-8" />
+
         <div class="prose-job mt-10 space-y-10">
             @include('help.articles.'.$article['slug'])
+
+            <x-native-ad />
 
             <section>
                 <h2 class="mb-4 text-xl font-bold">Frequently asked questions</h2>

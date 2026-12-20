@@ -314,5 +314,7 @@
             </div>
         </div>
     </footer>
+
+    <x-ad-anchor />
 </body>
 </html>

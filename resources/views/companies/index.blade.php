@@ -35,7 +35,7 @@
                         @endif
                     </div>
                 </a>
-                @if ($loop->iteration === 12)
+                @if ($loop->iteration % 12 === 0 && ! $loop->last)
                     <x-ad-slot placement="in-feed" class="sm:col-span-2 lg:col-span-3 xl:col-span-4" />
                 @endif
             @empty
