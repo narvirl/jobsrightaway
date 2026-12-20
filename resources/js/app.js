@@ -89,6 +89,21 @@ document.querySelectorAll('ins.adsbygoogle').forEach(() => {
     }
 });
 
+// Interim ad frames: after the page has loaded, load only the frames that are visible at this screen width.
+const loadAdFrames = () => {
+    document.querySelectorAll('iframe[data-ad-frame]').forEach((frame) => {
+        if (frame.offsetParent !== null) {
+            frame.src = frame.dataset.adFrame;
+            frame.removeAttribute('data-ad-frame');
+        }
+    });
+};
+if (document.readyState === 'complete') {
+    loadAdFrames();
+} else {
+    window.addEventListener('load', loadAdFrames);
+}
+
 // Header dropdowns (<details data-dropdown>): one open at a time; close on outside click or Escape.
 const dropdowns = [...document.querySelectorAll('details[data-dropdown]')];
 dropdowns.forEach((dropdown) => {

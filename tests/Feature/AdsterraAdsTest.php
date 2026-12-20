@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\JobListing;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdsterraAdsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'ads.adsense_client' => 'ca-pub-1234567890',
+            'ads.default_slot' => '3333333333',
+            'ads.provider' => 'adsterra',
+            'ads.adsterra.host' => 'ads.example.com',
+            'ads.adsterra.keys' => ['728x90' => null, '468x60' => null, '320x50' => null, '300x250' => 'key300', '160x600' => null, '160x300' => null],
+        ]);
+    }
+
+    public function test_adsterra_frames_replace_adsense_units_while_the_adsense_script_stays_for_review(): void
+    {
+        JobListing::factory()->count(9)->create(['posted_at' => now()]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<meta name="google-adsense-account" content="ca-pub-1234567890">', false)
+            ->assertSee('adsbygoogle.js?client=ca-pub-1234567890', false)
+            ->assertSee('data-ad-frame="'.route('ads.frame', '300x250').'"', false)
+            ->assertDontSee('<ins class="adsbygoogle', false);
+    }
+
+    public function test_each_screen_width_uses_the_first_size_that_has_a_key(): void
+    {
+        config(['ads.adsterra.keys.728x90' => 'key728', 'ads.adsterra.keys.320x50' => 'key320']);
+
+        $content = $this->get(route('about'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-ad-frame="'.route('ads.frame', '728x90').'"', $content);
+        $this->assertStringContainsString('data-ad-frame="'.route('ads.frame', '320x50').'"', $content);
+        $this->assertStringContainsString('hidden md:flex', $content);
+        $this->assertStringContainsString('flex md:hidden', $content);
+    }
+
+    public function test_frame_serves_the_banner_code_for_a_configured_size(): void
+    {
+        $this->get(route('ads.frame', '300x250'))
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee("'key': 'key300'", false)
+            ->assertSee("'width': 300", false)
+            ->assertSee("'height': 250", false)
+            ->assertSee('src="https://ads.example.com/key300/invoke.js"', false);
+    }
+
+    public function test_frame_is_not_found_for_a_size_without_a_key_or_when_adsense_is_the_provider(): void
+    {
+        $this->get(route('ads.frame', '728x90'))->assertNotFound();
+
+        config(['ads.provider' => 'adsense']);
+
+        $this->get(route('ads.frame', '300x250'))->assertNotFound();
+    }
+
+    public function test_frame_requests_do_not_count_as_site_visitors(): void
+    {
+        $this->get(route('ads.frame', '300x250'))->assertOk()->assertCookieMissing('jra_visitor');
+    }
+}

@@ -36,6 +36,40 @@ return [
     // Extra ads.txt lines for other ad networks, e.g. "adnetwork.com, 12345, RESELLER, abc123".
     'ads_txt_extra' => array_filter(array_map('trim', explode(';', (string) env('ADS_TXT_EXTRA', '')))),
 
+    /*
+    | Which network fills the placements: "adsense" (default) or "adsterra".
+    | Use "adsterra" while AdSense is still reviewing the site. The AdSense
+    | script and meta tag stay in the page either way, so the review and
+    | Auto ads carry on; only the placements switch network.
+    */
+    'provider' => env('ADS_PROVIDER', 'adsense'),
+
+    'adsterra' => [
+        // Host in the script src of Adsterra's banner code, e.g. www.highperformanceformat.com.
+        'host' => env('ADSTERRA_HOST', 'www.highperformanceformat.com'),
+
+        // Banner key per size, from the "key" in each banner's code. Leave a size empty if unused.
+        'keys' => [
+            '728x90' => env('ADSTERRA_KEY_728X90'),
+            '468x60' => env('ADSTERRA_KEY_468X60'),
+            '320x50' => env('ADSTERRA_KEY_320X50'),
+            '300x250' => env('ADSTERRA_KEY_300X250'),
+            '160x600' => env('ADSTERRA_KEY_160X600'),
+            '160x300' => env('ADSTERRA_KEY_160X300'),
+        ],
+
+        // Placement => sizes to try on wide (md and up) and narrow screens; the first size with a key wins,
+        // so one 300x250 banner alone is enough to fill every placement.
+        'placements' => [
+            'leaderboard' => ['desktop' => ['728x90', '468x60', '300x250'], 'mobile' => ['320x50', '300x250']],
+            'footer' => ['desktop' => ['728x90', '468x60', '300x250'], 'mobile' => ['320x50', '300x250']],
+            'in-feed' => ['desktop' => ['728x90', '468x60', '300x250'], 'mobile' => ['320x50', '300x250']],
+            'sidebar' => ['desktop' => ['160x600', '300x250', '160x300'], 'mobile' => ['300x250', '320x50']],
+            'in-article' => ['desktop' => ['300x250', '468x60'], 'mobile' => ['300x250', '320x50']],
+            'rectangle' => ['desktop' => ['300x250', '160x300'], 'mobile' => ['300x250', '320x50']],
+        ],
+    ],
+
     // Show an in-feed ad after every N job cards on listing pages.
     'in_feed_every' => 6,
 
