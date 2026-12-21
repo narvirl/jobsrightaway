@@ -22,6 +22,9 @@ return [
     'same_as' => array_values(array_filter(explode(',', (string) env('SEO_SAME_AS', 'https://www.linkedin.com/company/jobs-right-away/')))),
 
     // Public contact address shown in structured data, on the contact page and in the footer.
+    // Buy Me a Coffee page (https://buymeacoffee.com/...). The footer and About page show a button when set.
+    'coffee_url' => env('BUY_ME_A_COFFEE_URL') ?: 'https://buymeacoffee.com/narvirsinh',
+
     'contact_email' => env('SEO_CONTACT_EMAIL', 'support@jobsrightaway.com'),
 
     // Public phone number and postal address for Organization structured data. Left empty

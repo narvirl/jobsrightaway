@@ -123,4 +123,12 @@ class AdsterraAdsTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['<h1', 'id="container-native1"', 'id="about-role"'], false);
     }
+
+    public function test_popunder_script_loads_after_page_load_except_on_sign_in_pages(): void
+    {
+        config(['ads.adsterra.popunder.script_url' => 'https://ads.example.com/pop.js']);
+
+        $this->get('/')->assertOk()->assertSee('loadAfterPageLoad(\'https:\\/\\/ads.example.com\\/pop.js\')', false);
+        $this->get(route('login'))->assertOk()->assertDontSee('pop.js', false);
+    }
 }

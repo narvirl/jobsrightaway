@@ -13,5 +13,16 @@
         @endforeach
     </div>
     <p class="container-page mt-10 max-w-5xl text-sm text-ink-600">Questions about how it works? Read our <a href="{{ route('help.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">help guides</a>, or <a href="{{ route('jobs.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">browse the latest tech jobs</a>.</p>
+    @if (config('seo.coffee_url'))
+        <div class="container-page mt-10 max-w-5xl">
+            <div class="flex flex-col items-center justify-between gap-4 rounded-card bg-lime-accent p-6 sm:flex-row sm:p-8">
+                <div>
+                    <p class="font-display text-xl font-extrabold">Like JobsRightAway?</p>
+                    <p class="text-sm text-ink-700">It's free for everyone. A coffee helps keep the job feed fresh every day.</p>
+                </div>
+                <a href="{{ config('seo.coffee_url') }}" target="_blank" rel="noopener" class="btn-dark shrink-0 px-7 py-3">☕ Buy me a coffee</a>
+            </div>
+        </div>
+    @endif
     <div class="container-page mt-10 max-w-5xl"><x-ad-slot placement="leaderboard" /></div>
 </x-layout>

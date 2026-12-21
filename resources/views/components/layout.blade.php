@@ -119,6 +119,9 @@
         <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
         <script>loadAfterPageLoad('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}', true);</script>
     @endif
+    @if (config('ads.provider') === 'adsterra' && config('ads.adsterra.popunder.script_url') && ! request()->routeIs('login', 'register', 'password.*'))
+        <script>loadAfterPageLoad(@js(config('ads.adsterra.popunder.script_url')));</script>
+    @endif
     @include('partials.google-analytics', ['events' => $analyticsEvents])
     {{ $head ?? '' }}
 </head>
@@ -272,6 +275,9 @@
                 <p class="font-display text-2xl font-extrabold text-white">jobs<span class="text-lime-accent">right</span>away</p>
                 <p class="mt-3 max-w-sm text-sm leading-6">Fresh roles from hundreds of company career pages, job boards and employers who post here directly, refreshed every day. Free for job seekers and employers, always.</p>
                 <p class="mt-4 text-sm">Questions? Email <a class="font-semibold text-white hover:text-lime-accent" href="mailto:{{ config('seo.contact_email') }}">{{ config('seo.contact_email') }}</a></p>
+                @if (config('seo.coffee_url'))
+                    <a href="{{ config('seo.coffee_url') }}" target="_blank" rel="noopener" class="btn-lime mt-5 inline-flex">☕ Buy me a coffee</a>
+                @endif
             </div>
             <div>
                 <p class="mb-3 text-sm font-semibold text-white">Explore</p>
