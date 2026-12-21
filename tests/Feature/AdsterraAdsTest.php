@@ -109,5 +109,18 @@ class AdsterraAdsTest extends TestCase
         JobListing::factory()->count(3)->create(['posted_at' => now()]);
         $jobs = $this->get(route('jobs.index'))->assertOk()->getContent();
         $this->assertSame(1, substr_count($jobs, '<div id="container-native1"'));
+
+        $home = $this->get('/')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($home, '<div id="container-native1"'));
+    }
+
+    public function test_native_banner_sits_above_the_job_description(): void
+    {
+        config(['ads.adsterra.native' => ['key' => 'native1', 'script_url' => 'https://ads.example.com/21/{key}']]);
+        $job = JobListing::factory()->create(['posted_at' => now()]);
+
+        $this->get(route('jobs.show', $job))
+            ->assertOk()
+            ->assertSeeInOrder(['<h1', 'id="container-native1"', 'id="about-role"'], false);
     }
 }
