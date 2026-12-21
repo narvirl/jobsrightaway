@@ -235,7 +235,9 @@
             <div class="mt-8 grid gap-4">
                 @foreach ($latest as $job)
                     <x-job-card :job="$job" />
-                    @if ($loop->iteration === 4)
+                    @if ($loop->iteration === 2 && ! $loop->last)
+                        <x-native-ad />
+                    @elseif ($loop->iteration === 4)
                         <x-ad-slot placement="in-feed" />
                     @endif
                 @endforeach

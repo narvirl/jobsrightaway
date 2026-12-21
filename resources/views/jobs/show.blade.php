@@ -71,6 +71,9 @@
                 </div>
             </header>
 
+            {{-- Native ads get most clicks near the top, where every visitor sees them before applying. --}}
+            <x-native-ad class="mt-6" />
+
             <section class="card mt-6 p-6 sm:p-8" aria-labelledby="about-role">
                 <h2 id="about-role" class="text-2xl font-extrabold">About the role</h2>
                 <div class="prose-job mt-5">
@@ -103,8 +106,6 @@
                     </ul>
                 @endif
             </section>
-
-            <x-native-ad class="mt-6" />
 
             <div class="mt-6 flex flex-col items-center justify-between gap-4 rounded-card bg-lime-accent p-6 sm:flex-row sm:p-8">
                 <div>
