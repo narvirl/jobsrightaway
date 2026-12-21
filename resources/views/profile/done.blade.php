@@ -14,7 +14,7 @@
                 @if ($job) Next, send your application on {{ $job->company }}’s site. @endif
             </p>
             @if ($job)
-                <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" class="btn-lime mt-8 px-10 py-4 text-lg">Apply on {{ $job->company }}’s site ↗</a>
+                <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" data-apply-ad class="btn-lime mt-8 px-10 py-4 text-lg">Apply on {{ $job->company }}’s site ↗</a>
                 <p class="mt-3 text-xs text-white/40">Opens the original posting in a new tab</p>
             @endif
         </div>

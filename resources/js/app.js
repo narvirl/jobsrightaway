@@ -111,6 +111,19 @@ document.addEventListener('click', (event) => {
     }
 });
 
+// Apply-click ad: the employer's site opens in a new tab as usual; the tab left behind loads the ad.
+// Only on apply clicks, never on page load or any other click.
+const applyAdUrl = document.querySelector('meta[name="apply-ad"]')?.content;
+if (applyAdUrl) {
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-apply-ad]');
+        if (!link || event.defaultPrevented || event.button !== 0) {
+            return;
+        }
+        setTimeout(() => window.location.assign(applyAdUrl), 400);
+    });
+}
+
 // Header dropdowns (<details data-dropdown>): one open at a time; close on outside click or Escape.
 const dropdowns = [...document.querySelectorAll('details[data-dropdown]')];
 dropdowns.forEach((dropdown) => {

@@ -68,6 +68,11 @@ return [
             'script_url' => env('ADSTERRA_NATIVE_SCRIPT_URL') ?: 'https://bicea.org/21/{key}',
         ],
 
+        // Direct Link (Smartlink) URL from Adsterra. When a visitor clicks an "apply on the employer's site"
+        // link, the employer opens in a new tab as usual and the tab they left loads this ad, on every
+        // apply click. ADSTERRA_APPLY_LINK overrides it.
+        'apply_link' => env('ADSTERRA_APPLY_LINK') ?: 'https://asiafilm.org/4/a1517645455725808dfabdac334eba47',
+
         // Placement => sizes to try on wide (md and up) and narrow screens; the first size with a key wins,
         // so one 300x250 banner alone is enough to fill every placement.
         'placements' => [
