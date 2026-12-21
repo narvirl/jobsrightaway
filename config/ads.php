@@ -71,7 +71,7 @@ return [
         // Popunder: the script src from Adsterra's Popunder code. Frequency (once per visitor per day)
         // is set in Adsterra. Not loaded on sign-in, sign-up or password pages.
         'popunder' => [
-            'script_url' => env('ADSTERRA_POPUNDER_URL') ?: null,
+            'script_url' => env('ADSTERRA_POPUNDER_URL') ?: 'https://afders.org/1/ee704064313554219f752e747e66f44d',
         ],
 
         // Placement => sizes to try on wide (md and up) and narrow screens; the first size with a key wins,
