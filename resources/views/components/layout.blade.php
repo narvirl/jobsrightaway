@@ -276,7 +276,7 @@
                 <p class="mt-3 max-w-sm text-sm leading-6">Fresh roles from hundreds of company career pages, job boards and employers who post here directly, refreshed every day. Free for job seekers and employers, always.</p>
                 <p class="mt-4 text-sm">Questions? Email <a class="font-semibold text-white hover:text-lime-accent" href="mailto:{{ config('seo.contact_email') }}">{{ config('seo.contact_email') }}</a></p>
                 @if (config('seo.coffee_url'))
-                    <a href="{{ config('seo.coffee_url') }}" target="_blank" rel="noopener" class="btn-lime mt-5 inline-flex">☕ Buy me a coffee</a>
+                    <a href="{{ config('seo.coffee_url') }}" target="_blank" rel="noopener" class="mt-5 inline-block"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="174" height="49" loading="lazy" decoding="async" style="height:49px;width:174px"></a>
                 @endif
             </div>
             <div>
