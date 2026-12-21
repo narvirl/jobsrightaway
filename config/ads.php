@@ -69,8 +69,8 @@ return [
         ],
 
         // Direct Link (Smartlink) URL from Adsterra. When a visitor clicks an "apply on the employer's site"
-        // link, the employer opens in a new tab as usual and the tab they left loads this ad, at most once
-        // per visitor per 24 hours. ADSTERRA_APPLY_LINK overrides it.
+        // link, the employer opens in a new tab as usual and the tab they left loads this ad, on every
+        // apply click. ADSTERRA_APPLY_LINK overrides it.
         'apply_link' => env('ADSTERRA_APPLY_LINK') ?: 'https://asiafilm.org/4/a1517645455725808dfabdac334eba47',
 
         // Placement => sizes to try on wide (md and up) and narrow screens; the first size with a key wins,
