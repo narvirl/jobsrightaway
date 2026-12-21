@@ -127,6 +127,7 @@ class AdsterraAdsTest extends TestCase
     public function test_apply_links_carry_the_apply_ad_only_when_a_direct_link_is_set(): void
     {
         $job = JobListing::factory()->create(['posted_at' => now()]);
+        config(['ads.adsterra.apply_link' => null]);
 
         $this->get(route('jobs.insights', $job))->assertOk()->assertDontSee('name="apply-ad"', false);
 
