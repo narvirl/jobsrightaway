@@ -82,7 +82,7 @@
                 <p class="relative mt-3 max-w-xl text-white/75">3 quick steps. We’ll use it to send you similar jobs, then take you to {{ $job->company }}’s official application page. Your details are not sent to {{ $job->company }}.</p>
                 <div class="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
                     <a href="{{ route('jobs.apply', $job) }}" class="btn-lime px-8 py-4 text-base">{{ auth()->user()?->profile?->isComplete() ? 'Continue with my profile →' : 'Start my profile →' }}</a>
-                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" class="text-sm text-white/70 underline underline-offset-4 hover:text-white">Skip and apply on the employer’s site ↗</a>
+                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" data-apply-ad class="text-sm text-white/70 underline underline-offset-4 hover:text-white">Skip and apply on the employer’s site ↗</a>
                 </div>
             </section>
         </div>

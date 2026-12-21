@@ -46,7 +46,7 @@
                 </dl>
                 <div class="flex flex-col gap-4 border-t border-ink-100 bg-ink-50/60 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
                     <p class="text-xs text-ink-500">Your details aren’t sent to {{ $job->company }}. You’ll finish your application on their site.</p>
-                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" class="btn-primary shrink-0 px-8 py-3.5 text-base">Continue to {{ \Illuminate\Support\Str::limit($job->company, 24) }} ↗</a>
+                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" data-apply-ad class="btn-primary shrink-0 px-8 py-3.5 text-base">Continue to {{ \Illuminate\Support\Str::limit($job->company, 24) }} ↗</a>
                 </div>
             </div>
 

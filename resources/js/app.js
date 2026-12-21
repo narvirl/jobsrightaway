@@ -111,6 +111,28 @@ document.addEventListener('click', (event) => {
     }
 });
 
+// Apply-click ad: the employer's site opens in a new tab as usual; the tab left behind loads the ad,
+// at most once per visitor per 24 hours. Never on page load or any other click.
+const applyAdUrl = document.querySelector('meta[name="apply-ad"]')?.content;
+if (applyAdUrl) {
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-apply-ad]');
+        if (!link || event.defaultPrevented || event.button !== 0) {
+            return;
+        }
+        try {
+            const lastShown = Number(localStorage.getItem('jra_apply_ad') || 0);
+            if (Date.now() - lastShown < 24 * 60 * 60 * 1000) {
+                return;
+            }
+            localStorage.setItem('jra_apply_ad', String(Date.now()));
+        } catch {
+            return;
+        }
+        setTimeout(() => window.location.assign(applyAdUrl), 400);
+    });
+}
+
 // Header dropdowns (<details data-dropdown>): one open at a time; close on outside click or Escape.
 const dropdowns = [...document.querySelectorAll('details[data-dropdown]')];
 dropdowns.forEach((dropdown) => {
