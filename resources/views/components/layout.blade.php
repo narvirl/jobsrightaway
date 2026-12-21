@@ -119,6 +119,9 @@
         <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
         <script>loadAfterPageLoad('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}', true);</script>
     @endif
+    @if (config('ads.provider') === 'adsterra' && config('ads.adsterra.popunder.script_url') && ! request()->routeIs('login', 'register', 'password.*'))
+        <script>loadAfterPageLoad(@js(config('ads.adsterra.popunder.script_url')));</script>
+    @endif
     @include('partials.google-analytics', ['events' => $analyticsEvents])
     {{ $head ?? '' }}
 </head>

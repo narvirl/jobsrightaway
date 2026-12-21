@@ -68,6 +68,12 @@ return [
             'script_url' => env('ADSTERRA_NATIVE_SCRIPT_URL') ?: 'https://bicea.org/21/{key}',
         ],
 
+        // Popunder: the script src from Adsterra's Popunder code. Frequency (once per visitor per day)
+        // is set in Adsterra. Not loaded on sign-in, sign-up or password pages.
+        'popunder' => [
+            'script_url' => env('ADSTERRA_POPUNDER_URL') ?: null,
+        ],
+
         // Placement => sizes to try on wide (md and up) and narrow screens; the first size with a key wins,
         // so one 300x250 banner alone is enough to fill every placement.
         'placements' => [
