@@ -20,7 +20,7 @@
                     <p class="font-display text-xl font-extrabold">Like JobsRightAway?</p>
                     <p class="text-sm text-ink-700">It's free for everyone. A coffee helps keep the job feed fresh every day.</p>
                 </div>
-                <a href="{{ config('seo.coffee_url') }}" target="_blank" rel="noopener" class="btn-dark shrink-0 px-7 py-3">☕ Buy me a coffee</a>
+                <a href="{{ config('seo.coffee_url') }}" target="_blank" rel="noopener" class="shrink-0"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="217" height="60" loading="lazy" decoding="async" style="height:60px;width:217px"></a>
             </div>
         </div>
     @endif

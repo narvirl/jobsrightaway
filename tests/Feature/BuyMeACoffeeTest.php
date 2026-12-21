@@ -16,13 +16,13 @@ class BuyMeACoffeeTest extends TestCase
         $content = $this->get(route('about'))->assertOk()->getContent();
 
         $this->assertSame(2, substr_count($content, 'href="https://buymeacoffee.com/example"'));
-        $this->assertStringContainsString('☕ Buy me a coffee', $content);
+        $this->assertSame(2, substr_count($content, 'src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee"'));
     }
 
     public function test_no_coffee_button_without_a_link(): void
     {
         config(['seo.coffee_url' => null]);
 
-        $this->get(route('about'))->assertOk()->assertDontSee('Buy me a coffee');
+        $this->get(route('about'))->assertOk()->assertDontSee('buymeacoffee', false);
     }
 }
