@@ -49,6 +49,7 @@ class HomeController extends Controller
             'skills' => $facets->topSkills(30),
             'companies' => $facets->topCompanies(12),
             'locations' => $facets->topLocations(8),
+            'places' => app(LandingPages::class)->places(),
             'questions' => array_slice(array_values($helpCenter->all()), 0, 4),
         ]);
     }
