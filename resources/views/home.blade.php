@@ -212,6 +212,22 @@
         </div>
     </section>
 
+    @if ($places !== [])
+        {{-- Country and city pages --}}
+        <section class="container-page mt-16" aria-labelledby="jobs-by-country">
+            <h2 id="jobs-by-country" class="text-3xl font-extrabold sm:text-4xl">Jobs by country</h2>
+            <ul class="mt-6 flex flex-wrap gap-2">
+                @foreach ($places as $place)
+                    <li>
+                        <a href="{{ route('landing', $place['slug']) }}" class="inline-flex items-center gap-2 rounded-full border border-ink-100 bg-white px-4 py-2 text-sm font-semibold text-ink-800 transition hover:border-brand-500 hover:text-brand-700">
+                            Jobs in {{ $place['name'] }} <span class="text-xs font-medium text-ink-400">{{ number_format($place['jobs']) }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     {{-- Employers --}}
     <section class="container-page mt-16">
         <div class="relative overflow-hidden rounded-[2rem] bg-brand-600 px-6 py-10 text-white sm:px-12">

@@ -278,7 +278,7 @@
                     <div class="mb-4 flex flex-wrap gap-2">
                         @foreach (['location', 'company'] as $key)
                             @if (! empty($filters[$key]))
-                                <a href="{{ request()->fullUrlWithoutQuery([$key, 'page']) }}" class="chip-brand hover:bg-brand-100">{{ $filters[$key] }} ✕</a>
+                                <a href="{{ route('jobs.index', \Illuminate\Support\Arr::except($filters, [$key, 'page'])) }}" class="chip-brand hover:bg-brand-100">{{ $filters[$key] }} ✕</a>
                             @endif
                         @endforeach
                         @foreach (['type' => JobType::class, 'mode' => WorkMode::class, 'level' => ExperienceLevel::class] as $key => $enum)

@@ -108,7 +108,19 @@ class LocationParser
      */
     public function countriesMentioned(?string $location): array
     {
-        $text = mb_strtolower((string) $location);
+        return array_map(fn (string $code) => self::COUNTRY_NAMES[$code], $this->countryCodesMentioned($location));
+    }
+
+    /**
+     * ISO codes of every country the text names anywhere.
+     *
+     * @return list<string>
+     */
+    public function countryCodesMentioned(?string $location): array
+    {
+        // Regions whose names contain another country's name.
+        $location = str_ireplace(['New South Wales', 'Northern Ireland', 'New England'], ['Australia', 'United Kingdom', 'USA'], (string) $location);
+        $text = mb_strtolower($location);
         $codes = [];
 
         foreach (self::COUNTRIES as $name => $code) {
@@ -116,7 +128,7 @@ class LocationParser
             // Two-letter aliases only count in capitals, so "us" in a sentence is not the United States.
             if (mb_strlen(str_replace('.', '', $name)) <= 3) {
                 $pattern = '/(?<![A-Za-z])'.preg_quote(mb_strtoupper($name), '/').'(?![A-Za-z])/u';
-                $matches = preg_match($pattern, (string) $location);
+                $matches = preg_match($pattern, $location);
             } else {
                 $matches = preg_match($pattern, $text);
             }
@@ -131,7 +143,15 @@ class LocationParser
             $codes[$parsed] = true;
         }
 
-        return array_values(array_map(fn (string $code) => self::COUNTRY_NAMES[$code], array_keys($codes)));
+        return array_keys($codes);
+    }
+
+    /**
+     * The ISO code for a country's name or common alias ("Deutschland", "UK"), if it is one.
+     */
+    public function countryCode(string $name): ?string
+    {
+        return self::COUNTRIES[mb_strtolower(trim($name))] ?? null;
     }
 
     public function countryName(string $code): ?string

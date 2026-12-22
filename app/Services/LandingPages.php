@@ -6,11 +6,12 @@ use App\Enums\JobCategory;
 use App\Enums\WorkMode;
 use App\Models\JobListing;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * Clean, indexable URLs for the searches people actually type ("remote Flutter jobs",
- * "AI jobs in India"). Each landing page is a fixed set of jobs filters with its own heading,
- * a short intro built from live numbers, and FAQ answers taken from the same numbers.
+ * "AI jobs in India", "jobs in Germany"). Each landing page is a fixed set of jobs filters
+ * with its own heading, a short intro built from live numbers, and FAQ answers taken from the same numbers.
  */
 class LandingPages
 {
@@ -121,6 +122,10 @@ class LandingPages
     {
         $candidates = [['category' => $job->category?->value]];
 
+        foreach (app(JobPlaces::class)->placesFor($job->location) as $place) {
+            $candidates[] = $this->placeFilters($place);
+        }
+
         if ($job->work_mode === WorkMode::Remote) {
             $candidates[] = ['category' => $job->category?->value, 'mode' => [WorkMode::Remote->value]];
         }
@@ -223,13 +228,34 @@ class LandingPages
     }
 
     /**
+     * Country and city pages with enough live jobs, busiest first, with their job counts.
+     *
+     * @return list<array{slug: string, name: string, jobs: int}>
+     */
+    public function places(): array
+    {
+        $counts = $this->counts();
+
+        return collect(JobPlaces::all())
+            ->map(fn (array $place, string $slug) => [
+                'slug' => "jobs-in-{$slug}",
+                'name' => Str::after($place['name'], 'the '),
+                'jobs' => $counts["jobs-in-{$slug}"] ?? 0,
+            ])
+            ->filter(fn (array $place) => $place['jobs'] >= self::MIN_INDEXABLE_JOBS)
+            ->sortByDesc('jobs')
+            ->values()
+            ->all();
+    }
+
+    /**
      * Pages linked from the footer and home page: the broad pages and the priority searches.
      *
      * @return list<array{slug: string, phrase: string, h1: string, title: string, filters: array<string, mixed>, group: string}>
      */
     public function popular(): array
     {
-        return collect(['remote-jobs', 'jobs-in-india', 'remote-flutter-jobs', 'ai-jobs', 'remote-ai-jobs', 'flutter-jobs-in-india', 'software-engineering-jobs-in-india', 'tech-management-jobs'])
+        return collect(['remote-jobs', 'jobs-in-india', 'jobs-in-germany', 'jobs-in-singapore', 'remote-flutter-jobs', 'ai-jobs', 'remote-ai-jobs', 'flutter-jobs-in-india', 'software-engineering-jobs-in-india', 'tech-management-jobs'])
             ->map(fn (string $slug) => $this->find($slug))
             ->filter()
             ->values()
@@ -249,6 +275,11 @@ class LandingPages
 
         $add('remote-jobs', 'remote tech jobs', ['mode' => [WorkMode::Remote->value]], 'remote');
         $add('jobs-in-india', 'tech jobs in India', ['india' => true], 'india');
+
+        foreach (JobPlaces::all() as $place => ['name' => $name]) {
+            $add("jobs-in-{$place}", "tech jobs in {$name}", $this->placeFilters($place), 'place');
+        }
+
         $add('internships', 'tech internships', ['type' => ['internship']], 'type');
 
         foreach (self::CATEGORIES as $category => ['slug' => $slug, 'phrase' => $phrase]) {
@@ -275,6 +306,14 @@ class LandingPages
     }
 
     /**
+     * @return array{location: string}
+     */
+    private function placeFilters(string $place): array
+    {
+        return ['location' => Str::after(JobPlaces::all()[$place]['name'], 'the ')];
+    }
+
+    /**
      * Filters in a comparable form: empty values dropped, lists sorted, booleans as "1".
      *
      * @param  array<string, mixed>  $filters
@@ -294,6 +333,8 @@ class LandingPages
                     continue;
                 }
                 $value = '1';
+            } elseif ($key === 'location') {
+                $value = JobPlaces::resolve((string) $value) ?? (string) $value;
             } elseif (is_array($value)) {
                 $value = array_map('strval', $value);
                 sort($value);

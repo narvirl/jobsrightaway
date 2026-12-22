@@ -7,6 +7,7 @@ use App\Enums\JobCategory;
 use App\Enums\JobType;
 use App\Enums\ReviewStatus;
 use App\Enums\WorkMode;
+use App\Services\JobPlaces;
 use Database\Factories\JobListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -262,7 +263,11 @@ class JobListing extends Model
     #[Scope]
     protected function filter(Builder $query, array $filters): void
     {
-        if ($location = trim((string) ($filters['location'] ?? ''))) {
+        $location = trim((string) ($filters['location'] ?? ''));
+
+        if ($place = JobPlaces::resolve($location)) {
+            $query->whereIn('location', app(JobPlaces::class)->locations($place));
+        } elseif ($location !== '') {
             $query->where(function (Builder $inner) use ($location) {
                 $inner->where('location', 'like', "%{$location}%");
                 if (Str::contains(Str::lower($location), 'remote')) {
