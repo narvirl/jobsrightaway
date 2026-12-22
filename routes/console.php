@@ -27,15 +27,19 @@ Schedule::command('jobs:expire')
     ->withoutOverlapping(30)
     ->appendOutputTo(storage_path('logs/expire.log'));
 
-// Job alert emails go out after the morning scrape has landed.
-Schedule::command('alerts:send daily')
-    ->dailyAt(config('jobscraper.alerts_at'))
-    ->withoutOverlapping(120)
+// Job alert emails go out after the morning scrape has landed, a small batch every hour so we stay inside the
+// mail server's sending limits. Weekly alerts that don't fit on Monday continue on Tuesday.
+Schedule::command('alerts:send weekly --limit='.config('jobscraper.alerts_per_batch'))
+    ->hourly()
+    ->days([1, 2])
+    ->between(config('jobscraper.alerts_at'), '23:59')
+    ->withoutOverlapping(50)
     ->appendOutputTo(storage_path('logs/alerts.log'));
 
-Schedule::command('alerts:send weekly')
-    ->weeklyOn(1, config('jobscraper.alerts_at'))
-    ->withoutOverlapping(120)
+Schedule::command('alerts:send daily --limit='.config('jobscraper.alerts_per_batch'))
+    ->hourly()
+    ->between(config('jobscraper.alerts_at'), '23:59')
+    ->withoutOverlapping(50)
     ->appendOutputTo(storage_path('logs/alerts.log'));
 
 // Ping IndexNow (Bing, Yandex and others) with jobs that changed in the morning scrape.
