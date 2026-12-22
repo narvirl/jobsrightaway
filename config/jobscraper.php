@@ -89,8 +89,14 @@ return [
 
     'timezone' => env('JOBSCRAPER_TIMEZONE', 'Asia/Kolkata'),
 
-    // When daily alerts (and Monday's weekly alerts) are emailed, in UTC. Keep it after the daily scrape.
+    // When daily alerts (and Monday's weekly alerts) start going out, in UTC. Keep it after the daily scrape.
+    // From then until midnight UTC a small batch is sent every hour.
     'alerts_at' => env('JOB_ALERTS_AT', '08:00'),
+
+    // Emails per hourly batch, and the most alerts in any 24 hours. Hostinger's free mail plan allows 100 emails
+    // a day; the rest is left for password resets.
+    'alerts_per_batch' => (int) env('JOB_ALERTS_PER_BATCH', 8),
+    'alerts_daily_max' => (int) env('JOB_ALERTS_DAILY_MAX', 90),
 
     // Hide listings not seen in a scrape for this many days, or posted longer ago than max_age_days.
     'expire_after_days' => (int) env('JOBSCRAPER_EXPIRE_AFTER_DAYS', 10),
