@@ -2,7 +2,10 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\Login;
 use App\Http\Controllers\GoogleAnalyticsConnectionController;
+use App\Http\Middleware\RequireAdminSignIn;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -36,7 +39,8 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->login()
+            ->login(Login::class)
+            ->multiFactorAuthentication(AppAuthentication::make()->recoverable(), isRequired: true)
             ->colors([
                 'primary' => Color::Amber,
             ])
@@ -64,6 +68,9 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->authMiddleware([
+                RequireAdminSignIn::class,
+            ], isPersistent: true)
             ->authenticatedRoutes(function (): void {
                 Route::get('google-analytics/connect', [GoogleAnalyticsConnectionController::class, 'redirect'])->name('google-analytics.connect');
                 Route::get('google-analytics/callback', [GoogleAnalyticsConnectionController::class, 'callback'])->name('google-analytics.callback');

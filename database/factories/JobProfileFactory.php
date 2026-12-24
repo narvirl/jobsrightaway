@@ -30,6 +30,15 @@ class JobProfileFactory extends Factory
             'skills' => ['PHP', 'Laravel'],
             'alert_frequency' => 'weekly',
             'alerts_consent' => true,
+            'email_confirmed_at' => now(),
         ];
+    }
+
+    /**
+     * Asked for alerts, but has not opened the confirmation link yet.
+     */
+    public function unconfirmed(): static
+    {
+        return $this->state(fn () => ['email_confirmed_at' => null]);
     }
 }

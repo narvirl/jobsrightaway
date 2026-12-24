@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CountSiteVisitor;
+use App\Http\Middleware\IgnoreMalformedQuery;
 use App\Http\Middleware\RedirectAdminHost;
 use App\Http\Middleware\RedirectToCanonicalUrl;
 use App\Http\Middleware\ServeMarkdownToAgents;
@@ -26,9 +27,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(RedirectToCanonicalUrl::class);
         $middleware->append(AddSecurityHeaders::class);
 
+        // Links in emails (such as password resets) are built from the address of the request, so accept only our own.
+        $middleware->trustHosts();
+
+        // Changing a password signs out every other device.
+        $middleware->authenticateSessions();
+
         $middleware->redirectUsersTo(fn () => route('account.dashboard'));
 
         $middleware->web(append: [
+            IgnoreMalformedQuery::class,
             RedirectAdminHost::class,
             SignOutDisabledUsers::class,
             TrackEngagement::class,

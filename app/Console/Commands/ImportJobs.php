@@ -27,7 +27,7 @@ class ImportJobs extends Command
 
         $this->info("Importing {$file}");
         $stats = $importer->importFile($file);
-        $facets->flush();
+        $facets->warm();
 
         $this->table(['Created', 'Updated', 'Skipped', 'Expired'], [array_values($stats)]);
 

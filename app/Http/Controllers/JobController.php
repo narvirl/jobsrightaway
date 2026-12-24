@@ -24,6 +24,8 @@ use Illuminate\View\View;
 
 class JobController extends Controller
 {
+    private const SORT_ORDERS = ['recommended', 'newest', 'relevant', 'popular'];
+
     public function index(Request $request, JobFacets $facets, JobSearch $search, LandingPages $landings): View|RedirectResponse
     {
         $validator = Validator::make($request->query(), [
@@ -42,7 +44,7 @@ class JobController extends Controller
             'salary' => ['nullable', 'boolean'],
             'india' => ['nullable', 'boolean'],
             'company' => ['nullable', 'string', 'max:200'],
-            'sort' => ['nullable', Rule::in(['recommended', 'newest', 'relevant', 'popular'])],
+            'sort' => ['nullable', Rule::in(self::SORT_ORDERS)],
         ]);
 
         // An old or mistyped link still gets results: drop the filters that aren't valid and say so.
@@ -72,7 +74,8 @@ class JobController extends Controller
 
         abort_if($page === null, 404);
 
-        $sort = $request->validate(['sort' => ['nullable', Rule::in(['recommended', 'newest', 'relevant', 'popular'])]]);
+        // An unknown order is ignored. Redirecting "back", as failed validation does, could return here for ever.
+        $sort = in_array($request->query('sort'), self::SORT_ORDERS, true) ? ['sort' => $request->query('sort')] : [];
 
         return $this->listing($request, [...$page['filters'], ...$sort], $facets, $search, [
             ...$page,

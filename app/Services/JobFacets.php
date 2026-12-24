@@ -110,13 +110,17 @@ class JobFacets
         ]);
     }
 
-    public function flush(): void
+    /**
+     * Read every count the site shows, so the saved ones are refreshed before a visitor needs them.
+     */
+    public function warm(): void
     {
-        foreach (['work_mode', 'job_type', 'experience_level', 'category'] as $column) {
-            Cache::forget("facets.{$column}");
-        }
-        foreach (['facets.skills.24', 'facets.skills.30', 'facets.locations.12', 'facets.companies.12', 'facets.stats', 'facets.focus'] as $key) {
-            Cache::forget($key);
-        }
+        array_map($this->counts(...), ['work_mode', 'job_type', 'experience_level', 'category']);
+        array_map($this->topSkills(...), [24, 30]);
+        $this->topLocations(8);
+        $this->topLocations(12);
+        $this->topCompanies(12);
+        $this->stats();
+        $this->focusCounts();
     }
 }

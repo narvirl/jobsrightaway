@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\JobListing;
 use App\Models\JobProfile;
 use App\Models\User;
+use App\Services\AlertConfirmations;
 use App\Services\JobFacets;
 use App\Services\ProfileFields;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -29,7 +31,9 @@ class ProfileController extends Controller
 
     private const DRAFT = 'profile_draft';
 
-    public function __construct(private ProfileFields $fields) {}
+    private const CONFIRMATIONS_AN_HOUR = 5;
+
+    public function __construct(private ProfileFields $fields, private AlertConfirmations $confirmations) {}
 
     public function show(Request $request, int $step, JobFacets $facets): View|RedirectResponse
     {
@@ -93,6 +97,8 @@ class ProfileController extends Controller
         }
 
         $profile = $this->saveProfile($request, $user, $request->boolean('create_account') ? $data['password'] : null);
+
+        $this->requestConfirmation($request, $profile);
 
         $request->session()->forget(self::DRAFT);
         $request->session()->put('completed_profile', $profile->uuid);
@@ -173,6 +179,21 @@ class ProfileController extends Controller
         foreach ([1, 2, 3] as $section) {
             $request->session()->put(self::DRAFT.".prefill{$section}", array_intersect_key($values, $this->fields->rules($section)));
         }
+    }
+
+    /**
+     * Ask for a confirmation of the address, unless this visitor already confirmed it for their account.
+     * One connection can only trigger a few of these an hour.
+     */
+    private function requestConfirmation(Request $request, JobProfile $profile): void
+    {
+        if ($profile->user?->email_verified_at && $profile->user->email === $profile->email) {
+            $this->confirmations->confirm($profile);
+
+            return;
+        }
+
+        RateLimiter::attempt('alert-confirmation:'.$request->ip(), self::CONFIRMATIONS_AN_HOUR, fn () => $this->confirmations->send($profile), 3600);
     }
 
     private function firstIncompleteStep(Request $request): int

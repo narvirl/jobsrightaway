@@ -31,6 +31,8 @@ class JobProfile extends Model
         return [
             'skills' => 'array',
             'alerts_consent' => 'boolean',
+            'email_confirmed_at' => 'datetime',
+            'confirmation_sent_at' => 'datetime',
             'last_alerted_at' => 'datetime',
             'unsubscribed_at' => 'datetime',
         ];
@@ -42,14 +44,24 @@ class JobProfile extends Model
     }
 
     /**
-     * Profiles that opted in to alerts at this frequency and haven't unsubscribed.
+     * Profiles that opted in to alerts at this frequency, confirmed their address and haven't unsubscribed.
      */
     #[Scope]
     protected function subscribedTo(Builder $query, string $frequency): void
     {
         $query->where('alert_frequency', $frequency)
             ->where('alerts_consent', true)
+            ->whereNotNull('email_confirmed_at')
             ->whereNull('unsubscribed_at');
+    }
+
+    /**
+     * Alerts were asked for, but nobody has shown yet that the address is theirs.
+     */
+    public function needsEmailConfirmation(): bool
+    {
+        return $this->alerts_consent && $this->alert_frequency !== 'never'
+            && $this->email_confirmed_at === null && $this->unsubscribed_at === null;
     }
 
     public function firstName(): string

@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReviewStatus;
 use App\Models\JobProfile;
+use App\Services\AlertConfirmations;
 use App\Services\AlertMatcher;
 use App\Services\JobFacets;
 use App\Services\ProfileFields;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -45,7 +48,7 @@ class AccountController extends Controller
         ]);
     }
 
-    public function updateProfile(Request $request, ProfileFields $fields): RedirectResponse
+    public function updateProfile(Request $request, ProfileFields $fields, AlertConfirmations $confirmations): RedirectResponse
     {
         $user = $request->user();
         $request->merge(['email' => $user->email]);
@@ -57,7 +60,15 @@ class AccountController extends Controller
 
         $user->update(['name' => $data['full_name']]);
 
-        return redirect()->route('account.profile')->with('status', 'Profile saved. You can now apply in one click.');
+        if ($user->email_verified_at && $profile->needsEmailConfirmation()) {
+            $confirmations->confirm($profile);
+        }
+
+        $confirmations->send($profile);
+
+        return redirect()->route('account.profile')->with('status', $profile->needsEmailConfirmation()
+            ? 'Profile saved. Open the link we email you to start your job alerts.'
+            : 'Profile saved. You can now apply in one click.');
     }
 
     public function saved(Request $request): View
@@ -79,9 +90,10 @@ class AccountController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $request->user()->update(['password' => $data['password']]);
+        // The new password ends every other session (AuthenticateSession compares it on each request).
+        $request->user()->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
 
-        return back()->with('status', 'Password updated.');
+        return back()->with('status', 'Password updated. Other devices are signed out.');
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -90,7 +102,17 @@ class AccountController extends Controller
 
         $user = $request->user();
         Auth::logout();
-        $user->delete();
+
+        DB::transaction(function () use ($user) {
+            $user->jobPosts()->update(['review_status' => ReviewStatus::Closed, 'is_active' => false]);
+
+            // Alert sign-ups made as a guest, if this account has shown that the address is its own.
+            if ($user->email_verified_at) {
+                JobProfile::where('email', $user->email)->whereNull('user_id')->delete();
+            }
+
+            $user->delete();
+        });
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

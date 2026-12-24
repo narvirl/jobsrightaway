@@ -25,7 +25,7 @@ class ScrapedJobAdminTest extends TestCase
 
         $admin = User::factory()->create();
         $admin->assignRole(Role::findOrCreate('admin'));
-        $this->actingAs($admin);
+        $this->signInToAdmin($admin);
     }
 
     /**

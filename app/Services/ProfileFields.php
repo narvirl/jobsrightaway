@@ -35,7 +35,7 @@ class ProfileFields
                 'work_mode_preference' => ['required', Rule::enum(WorkMode::class)],
             ],
             3 => [
-                'linkedin_url' => ['nullable', 'url', 'max:190'],
+                'linkedin_url' => ['nullable', 'url:http,https', 'max:190'],
                 'summary' => ['nullable', 'string', 'max:1000'],
                 'alert_frequency' => ['required', Rule::in(['daily', 'weekly', 'never'])],
                 'alerts_consent' => ['nullable', 'accepted_if:alert_frequency,daily', 'accepted_if:alert_frequency,weekly'],

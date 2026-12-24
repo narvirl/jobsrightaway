@@ -14,6 +14,9 @@ class SavedJobController extends Controller
      */
     public function toggle(Request $request, JobListing $job): JsonResponse|RedirectResponse
     {
+        // Closed jobs can still be removed from the list, but not added to it.
+        abort_unless($job->isLive() || $request->user()->savedJobs()->whereKey($job->id)->exists(), 410, 'This job is no longer available.');
+
         $result = $request->user()->savedJobs()->toggle($job->id);
         $saved = ! empty($result['attached']);
 

@@ -31,7 +31,7 @@ class AnalyticsAdminTest extends TestCase
 
         $admin = User::factory()->create(['created_at' => now()->subDays(60)]);
         $admin->assignRole(Role::findOrCreate(User::ADMIN_ROLE));
-        $this->actingAs($admin);
+        $this->signInToAdmin($admin);
 
         Http::preventStrayRequests();
     }

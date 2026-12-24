@@ -38,7 +38,7 @@ class ReclassifyJobs extends Command
             }
         });
 
-        $facets->flush();
+        $facets->warm();
         $this->info("Updated {$changed} jobs.");
 
         return self::SUCCESS;

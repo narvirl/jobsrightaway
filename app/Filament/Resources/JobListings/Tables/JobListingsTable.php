@@ -4,7 +4,6 @@ namespace App\Filament\Resources\JobListings\Tables;
 
 use App\Enums\ReviewStatus;
 use App\Models\JobListing;
-use App\Services\JobFacets;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Tables\Columns\TextColumn;
@@ -83,7 +82,6 @@ class JobListingsTable
                             'posted_at' => now()->toDateString(),
                             'last_seen_at' => now(),
                         ]);
-                        app(JobFacets::class)->flush();
                     }),
                 Action::make('reject')
                     ->icon('heroicon-o-x-circle')
@@ -101,7 +99,6 @@ class JobListingsTable
                             'review_note' => $data['note'],
                             'is_active' => false,
                         ]);
-                        app(JobFacets::class)->flush();
                     }),
             ]);
     }

@@ -9,7 +9,6 @@ use App\Filament\Resources\ScrapedJobs\ScrapedJobResource;
 use App\Filament\Resources\ScrapedJobs\Tables\ScrapedJobsTable;
 use App\Models\JobListing;
 use App\Services\JobClassifier;
-use App\Services\JobFacets;
 use App\Services\JobImporter;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
@@ -65,6 +64,5 @@ class EditScrapedJob extends EditRecord
     protected function afterSave(): void
     {
         app(JobImporter::class)->syncSkills($this->record);
-        app(JobFacets::class)->flush();
     }
 }

@@ -6,7 +6,9 @@
             <p class="text-6xl" aria-hidden="true">🎉</p>
             <h1 class="mt-4 text-4xl font-extrabold sm:text-5xl">You’re all set, {{ \Illuminate\Support\Str::of($profile->full_name)->before(' ') }}!</h1>
             <p class="mx-auto mt-3 max-w-xl text-white/60">
-                @if ($profile->alerts_consent && $profile->alert_frequency !== 'never')
+                @if ($profile->needsEmailConfirmation())
+                    One step left: open the link we email to {{ $profile->email }} to start your {{ $profile->alert_frequency }} job alerts.
+                @elseif ($profile->alerts_consent && $profile->alert_frequency !== 'never')
                     Your {{ $profile->alert_frequency }} job alerts are on.
                 @else
                     Your profile is saved.
