@@ -96,6 +96,7 @@ class SubmitIndexNow extends Command
 
         if ($this->option('all')) {
             $staticPages = collect([
+                route('trends'),
                 route('help.index'),
                 ...collect($helpCenter->all())->map(fn (array $article) => route('help.show', $article['slug'])),
                 route('employer.create'),
@@ -104,7 +105,7 @@ class SubmitIndexNow extends Command
                 route('terms'),
             ]);
 
-            $jobs = JobListing::active()->orderBy('id')->pluck('slug');
+            $jobs = JobListing::active()->indexable()->orderBy('id')->pluck('slug');
 
             return $listingPages->merge($staticPages)->merge($jobs->map(fn (string $slug) => route('jobs.show', $slug)));
         }
@@ -112,9 +113,11 @@ class SubmitIndexNow extends Command
         $since = Carbon::parse(Cache::get(self::LAST_RUN_KEY, now()->subDay()->toIso8601String()));
 
         // Changed jobs, including ones that closed: their pages now answer 410 Gone.
+        // Jobs with only a short teaser are noindex, so they are left out while they are live.
         // Employer posts still in review, or rejected, were never public, so they are left out.
         $jobs = JobListing::query()
             ->where('updated_at', '>=', $since)
+            ->where(fn ($query) => $query->where('is_active', false)->orWhere(fn ($live) => $live->withFullDescription()))
             ->where(fn ($query) => $query->whereNull('review_status')->orWhereNotIn('review_status', [ReviewStatus::Pending, ReviewStatus::Rejected]))
             ->orderBy('id')
             ->pluck('slug');

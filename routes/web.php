@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\AccountController;
-use App\Http\Controllers\AdFrameController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ApplyController;
 use App\Http\Controllers\AuthController;
@@ -16,19 +15,10 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SavedJobController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\SeoController;
-use App\Http\Middleware\CountSiteVisitor;
-use App\Http\Middleware\ServeMarkdownToAgents;
-use App\Http\Middleware\TrackEngagement;
 use App\Services\LandingPages;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
-
-// Ad frames are not page views: keep them out of the visitor and engagement counters.
-Route::get('/ad-frame/{size}', AdFrameController::class)
-    ->where('size', '[0-9]{2,3}x[0-9]{2,3}')
-    ->withoutMiddleware([CountSiteVisitor::class, TrackEngagement::class, ServeMarkdownToAgents::class])
-    ->name('ads.frame');
 
 Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
 Route::get('/search/suggestions', [SearchSuggestionsController::class, 'query'])->name('search.suggestions')->middleware('throttle:60,1');
@@ -81,6 +71,7 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::get('/about', [PageController::class, 'about'])->name('about');
+Route::get('/hiring-trends', [PageController::class, 'trends'])->name('trends');
 Route::get('/contact', [PageController::class, 'contact'])->name('contact');
 Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/terms', [PageController::class, 'terms'])->name('terms');

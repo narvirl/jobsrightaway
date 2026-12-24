@@ -251,9 +251,7 @@
             <div class="mt-8 grid gap-4">
                 @foreach ($latest as $job)
                     <x-job-card :job="$job" />
-                    @if ($loop->iteration === 2 && ! $loop->last)
-                        <x-native-ad />
-                    @elseif ($loop->iteration === 4)
+                    @if ($loop->iteration === 4)
                         <x-ad-slot placement="in-feed" />
                     @endif
                 @endforeach
@@ -327,6 +325,21 @@
                 <a href="{{ route('profile.step', 1) }}" class="btn-lime px-8 py-4 text-base">Create my job alerts →</a>
             </div>
         </div>
+    </section>
+
+    {{-- Career guides --}}
+    <section class="container-page mt-20" aria-labelledby="career-guides">
+        <p class="eyebrow">Career guides</p>
+        <h2 id="career-guides" class="mt-2 text-3xl font-extrabold sm:text-4xl">Get ready before you apply</h2>
+        <div class="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            @foreach ($guides as $guide)
+                <a href="{{ route('help.show', $guide['slug']) }}" class="card group p-6 transition hover:shadow-lift">
+                    <h3 class="font-display text-lg font-bold text-ink-900 group-hover:text-brand-700">{{ $guide['title'] }}</h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-600">{{ $guide['description'] }}</p>
+                </a>
+            @endforeach
+        </div>
+        <p class="mt-6 text-sm text-ink-600"><a href="{{ route('help.index') }}" class="font-semibold text-brand-700 hover:text-brand-600">All career guides</a>, or see the <a href="{{ route('trends') }}" class="font-semibold text-brand-700 hover:text-brand-600">hiring trends</a> in our own listings.</p>
     </section>
 
     {{-- Common questions --}}

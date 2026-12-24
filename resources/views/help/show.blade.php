@@ -69,8 +69,6 @@
         <div class="prose-job mt-10 space-y-10">
             @include('help.articles.'.$article['slug'])
 
-            <x-native-ad />
-
             <section>
                 <h2 class="mb-4 text-xl font-bold">Frequently asked questions</h2>
                 <div class="space-y-6">
@@ -90,7 +88,7 @@
         </div>
 
         <section class="mt-12">
-            <h2 class="text-xl font-bold">More help</h2>
+            <h2 class="text-xl font-bold">{{ $article['topic'] === 'career' ? 'More career guides' : 'More help' }}</h2>
             <ul class="mt-4 space-y-2 text-sm">
                 @foreach ($others as $other)
                     <li><a href="{{ route('help.show', $other['slug']) }}" class="font-semibold text-brand-700 hover:text-brand-600">{{ $other['question'] }}</a></li>

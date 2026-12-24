@@ -44,7 +44,7 @@ return [
 
     // When the static pages last changed in a meaningful way (sitemap lastmod).
     'pages_updated' => [
-        'about' => '2026-12-14',
+        'about' => '2026-12-24',
         'contact' => '2026-12-16',
         'privacy' => '2026-12-11',
         'terms' => '2026-12-11',

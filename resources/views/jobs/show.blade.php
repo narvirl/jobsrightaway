@@ -1,9 +1,11 @@
 @php
     $paragraphs = $job->descriptionParagraphs();
+    // Pages with only a short teaser from the source stay out of search engines and carry no ads.
+    $isDetailed = $job->hasFullDescription();
     $splitAt = min(2, max(1, count($paragraphs) - 1));
 @endphp
 
-<x-layout ogType="article" :canonical="route('jobs.show', $job)" :analytics-events="[['view_job', ['job_slug' => $job->slug, 'company' => $job->company, 'job_source' => $job->source, 'job_category' => $job->category?->value]]]" :title="$job->pageTitle()" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
+<x-layout ogType="article" :robots="$isDetailed ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow'" :ads="$isDetailed" :canonical="route('jobs.show', $canonicalJob)" :analytics-events="[['view_job', ['job_slug' => $job->slug, 'company' => $job->company, 'job_source' => $job->source, 'job_category' => $job->category?->value]]]" :title="$job->pageTitle()" :description="$job->title.' at '.$job->company.($job->location ? ' — '.$job->location : '').'. '.$job->excerpt(120)">
     <x-slot:head>
         @php
         $breadcrumbSchema = json_encode([
@@ -71,15 +73,12 @@
                 </div>
             </header>
 
-            {{-- Native ads get most clicks near the top, where every visitor sees them before applying. --}}
-            <x-native-ad class="mt-6" />
-
             <section class="card mt-6 p-6 sm:p-8" aria-labelledby="about-role">
                 <h2 id="about-role" class="text-2xl font-extrabold">About the role</h2>
                 <div class="prose-job mt-5">
                     @forelse ($paragraphs as $paragraph)
                         <p>{{ $paragraph }}</p>
-                        @if ($loop->iteration === $splitAt)
+                        @if ($isDetailed && $loop->iteration === $splitAt)
                             <x-ad-slot placement="in-article" class="my-8" />
                         @endif
                     @empty
@@ -121,7 +120,7 @@
                     <div class="mt-5 grid gap-4">
                         @foreach ($similar as $other)
                             <x-job-card :job="$other" />
-                            @if ($loop->iteration === 3 && ! $loop->last)
+                            @if ($isDetailed && $loop->iteration === 3 && ! $loop->last)
                                 <x-ad-slot placement="in-feed" />
                             @endif
                         @endforeach
@@ -144,7 +143,9 @@
                 </dl>
             </div>
 
-            <x-ad-slot placement="rectangle" />
+            @if ($isDetailed)
+                <x-ad-slot placement="rectangle" />
+            @endif
 
             @if ($companyJobs->isNotEmpty())
                 <div class="card p-6">
@@ -158,9 +159,11 @@
                 </div>
             @endif
 
-            <div class="lg:sticky lg:top-24">
-                <x-ad-slot placement="sidebar" />
-            </div>
+            @if ($isDetailed)
+                <div class="lg:sticky lg:top-24">
+                    <x-ad-slot placement="sidebar" />
+                </div>
+            @endif
         </aside>
     </div>
 </x-layout>

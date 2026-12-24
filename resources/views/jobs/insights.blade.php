@@ -1,4 +1,4 @@
-<x-layout robots="noindex, follow" :title="'Prepare to apply: '.$job->title" :description="'Skills checklist, interview questions and tips for the '.$job->title.' role at '.$job->company.'.'">
+<x-layout robots="noindex, follow" :ads="false" :title="'Prepare to apply: '.$job->title" :description="'Skills checklist, interview questions and tips for the '.$job->title.' role at '.$job->company.'.'">
     <section class="relative overflow-hidden bg-ink-950 pt-8 pb-28 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -right-20 -bottom-40 size-[28rem] rounded-full bg-lime-accent/20 blur-[120px]"></div>
@@ -35,8 +35,6 @@
                     <p data-skill-message class="mt-4 hidden rounded-xl bg-ink-50 p-4 text-sm text-ink-700"></p>
                 </section>
             @endif
-
-            <x-ad-slot placement="in-article" />
 
             <section class="card p-6 sm:p-8" aria-labelledby="tips">
                 <h2 id="tips" class="text-2xl font-extrabold">4 ways to stand out</h2>
@@ -82,7 +80,7 @@
                 <p class="relative mt-3 max-w-xl text-white/75">3 quick steps. We’ll use it to send you similar jobs, then take you to {{ $job->company }}’s official application page. Your details are not sent to {{ $job->company }}.</p>
                 <div class="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
                     <a href="{{ route('jobs.apply', $job) }}" class="btn-lime px-8 py-4 text-base">{{ auth()->user()?->profile?->isComplete() ? 'Continue with my profile →' : 'Start my profile →' }}</a>
-                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" data-apply-ad class="text-sm text-white/70 underline underline-offset-4 hover:text-white">Skip and apply on the employer’s site ↗</a>
+                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" class="text-sm text-white/70 underline underline-offset-4 hover:text-white">Skip and apply on the employer’s site ↗</a>
                 </div>
             </section>
         </div>
@@ -96,7 +94,6 @@
                     <a href="{{ route('jobs.show', $job) }}" class="text-xs font-semibold text-brand-600">← Back to job</a>
                 </div>
             </div>
-            <x-ad-slot placement="rectangle" />
             @if ($similar->isNotEmpty())
                 <div class="card p-6">
                     <p class="font-display text-lg font-bold">You might also like</p>
@@ -112,7 +109,6 @@
                     </ul>
                 </div>
             @endif
-            <div class="lg:sticky lg:top-24"><x-ad-slot placement="sidebar" /></div>
         </aside>
     </div>
 </x-layout>

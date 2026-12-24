@@ -18,6 +18,9 @@ class LandingPages
     /** A landing page with fewer live jobs than this is served but kept out of the index. */
     public const MIN_INDEXABLE_JOBS = 3;
 
+    /** A company page with fewer live jobs than this is served but kept out of the index. */
+    public const MIN_INDEXABLE_COMPANY_JOBS = 10;
+
     private const STATS_TTL_SECONDS = 900;
 
     /** URL base and search wording for each category. */

@@ -105,7 +105,8 @@ class JobController extends Controller
             'job' => $job,
             'similar' => $this->similarJobs($job, 4),
             'companyJobs' => JobListing::active()->where('company', $job->company)->whereKeyNot($job->id)
-                ->latest('posted_at')->limit(4)->get(),
+                ->latest('posted_at')->limit(20)->get()->unique('title')->take(4),
+            'canonicalJob' => $job->firstCopy(),
         ]);
     }
 
@@ -158,7 +159,7 @@ class JobController extends Controller
         $page = max(1, $request->integer('page', 1));
         $canonical = route('jobs.index', [...$active->all(), ...($page > 1 ? ['page' => $page] : [])]);
 
-        if ($active->isNotEmpty() && $total < LandingPages::MIN_INDEXABLE_JOBS) {
+        if ($active->isNotEmpty() && $total < ($active->has('company') ? LandingPages::MIN_INDEXABLE_COMPANY_JOBS : LandingPages::MIN_INDEXABLE_JOBS)) {
             return ['canonical' => $canonical, 'robots' => 'noindex, follow'];
         }
 

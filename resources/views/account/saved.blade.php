@@ -7,9 +7,6 @@
                     <span class="chip absolute bottom-4 left-20 border-red-100 bg-red-50 text-red-700">No longer available</span>
                 @endunless
             </div>
-            @if ($loop->iteration % config('ads.in_feed_every') === 0 && ! $loop->last)
-                <x-ad-slot placement="in-feed" />
-            @endif
         @empty
             <div class="card px-6 py-16 text-center">
                 <p class="text-5xl">♡</p>
