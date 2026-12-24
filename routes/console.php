@@ -27,6 +27,12 @@ Schedule::command('jobs:expire')
     ->withoutOverlapping(30)
     ->appendOutputTo(storage_path('logs/expire.log'));
 
+// Keep the saved job counts fresh, so no visitor waits while they are counted.
+Schedule::command('jobs:warm-counts')->hourly()->withoutOverlapping(30);
+
+// "Confirm your email" messages that didn't fit in the daily limit when they were asked for.
+Schedule::command('alerts:confirm')->hourly()->withoutOverlapping(30)->appendOutputTo(storage_path('logs/alerts.log'));
+
 // Job alert emails go out after the morning scrape has landed, a small batch every hour so we stay inside the
 // mail server's sending limits. Weekly alerts that don't fit on Monday continue on Tuesday.
 Schedule::command('alerts:send weekly --limit='.config('jobscraper.alerts_per_batch'))

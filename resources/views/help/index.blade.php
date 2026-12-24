@@ -38,7 +38,7 @@
 
     <section class="container-page mt-12 max-w-5xl" aria-labelledby="career">
         <h2 id="career" class="text-3xl font-extrabold">Career guides</h2>
-        <div class="mt-6 grid gap-6 md:grid-cols-2">
+        <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
             @foreach ($guides as $article)
                 <article class="card p-6">
                     <h3 class="font-display text-lg font-bold"><a href="{{ route('help.show', $article['slug']) }}" class="hover:text-brand-700">{{ $article['question'] }}</a></h3>
@@ -51,7 +51,7 @@
 
     <section class="container-page mt-16 max-w-5xl" aria-labelledby="site-help">
         <h2 id="site-help" class="text-3xl font-extrabold">Using {{ config('seo.name') }}</h2>
-        <div class="mt-6 grid gap-6 md:grid-cols-2">
+        <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
             @foreach ($siteHelp as $article)
                 <article class="card p-6">
                     <h3 class="font-display text-lg font-bold"><a href="{{ route('help.show', $article['slug']) }}" class="hover:text-brand-700">{{ $article['question'] }}</a></h3>

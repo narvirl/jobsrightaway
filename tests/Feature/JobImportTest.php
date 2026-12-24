@@ -68,4 +68,17 @@ class JobImportTest extends TestCase
 
         unlink($path);
     }
+
+    public function test_imported_text_is_tidied(): void
+    {
+        app(JobImporter::class)->import([$this->row([
+            'location' => 'Riyadh, UAE', 'salary' => 'AED1 - AED1 per year',
+            'description' => 'Build pipelines with Python. Find Jobs in Germany on Arbeitnow',
+        ])]);
+
+        $job = JobListing::sole();
+        $this->assertSame('Riyadh, Saudi Arabia', $job->location);
+        $this->assertNull($job->salary);
+        $this->assertStringNotContainsString('Arbeitnow', $job->description);
+    }
 }

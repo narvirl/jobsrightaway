@@ -4,7 +4,7 @@
     <input id="full_name" name="full_name" class="field" value="{{ $value('full_name') }}" autocomplete="name" required autofocus>
     @error('full_name')<p class="field-error">{{ $message }}</p>@enderror
 </div>
-<div class="grid gap-6 sm:grid-cols-2">
+<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
     <div>
         <label for="email" class="field-label">Email</label>
         <input id="email" name="email" type="email" class="field read-only:bg-ink-50 read-only:text-ink-500" value="{{ auth()->user()?->email ?? $value('email') }}" autocomplete="email" required @readonly(auth()->check())>

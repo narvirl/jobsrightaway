@@ -22,7 +22,7 @@ class UserAdminTest extends TestCase
 
         $this->admin = User::factory()->create();
         $this->admin->assignRole(Role::findOrCreate(User::ADMIN_ROLE));
-        $this->actingAs($this->admin);
+        $this->signInToAdmin($this->admin);
     }
 
     public function test_admins_can_list_and_search_accounts(): void
@@ -75,7 +75,7 @@ class UserAdminTest extends TestCase
             ->assertSessionHasErrors(['email' => User::DISABLED_MESSAGE]);
         $this->assertGuest();
 
-        $this->actingAs($this->admin);
+        $this->signInToAdmin($this->admin);
         Livewire::test(ListUsers::class)->callTableAction('enable', $user);
 
         $this->assertFalse($user->fresh()->isDisabled());

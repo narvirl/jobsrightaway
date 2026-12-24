@@ -3,12 +3,29 @@
 namespace App\Http\Controllers;
 
 use App\Models\JobProfile;
+use App\Services\AlertConfirmations;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class AlertController extends Controller
 {
+    /**
+     * The link in the "confirm your email" message. Opening it changes nothing yet, because mail
+     * scanners open links too; the button on the page starts the alerts.
+     */
+    public function askToStart(JobProfile $profile): View
+    {
+        return view('alerts.confirm', ['profile' => $profile, 'confirmed' => $profile->email_confirmed_at !== null && $profile->unsubscribed_at === null]);
+    }
+
+    public function start(JobProfile $profile, AlertConfirmations $confirmations): View
+    {
+        $confirmations->confirm($profile);
+
+        return view('alerts.confirm', ['profile' => $profile, 'confirmed' => true]);
+    }
+
     /**
      * Landing page for the unsubscribe link in an alert email.
      */

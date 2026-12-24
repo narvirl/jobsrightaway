@@ -1,6 +1,6 @@
 {{-- Expects $value(field, default) and, for skills, $suggestedSkills. --}}
 @php($selectedSkills = (array) $value('skills', []))
-<div class="grid gap-6 sm:grid-cols-2">
+<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
     <div>
         <label for="current_title" class="field-label">Current or most recent job title</label>
         <input id="current_title" name="current_title" class="field" value="{{ $value('current_title') }}" placeholder="e.g. Frontend Developer" required autofocus>
@@ -32,7 +32,7 @@
     @error('skills')<p class="field-error">{{ $message }}</p>@enderror
 </fieldset>
 
-<div class="grid gap-6 sm:grid-cols-2">
+<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
     <fieldset>
         <legend class="field-label">Job type you want</legend>
         <div class="grid grid-cols-2 gap-2">

@@ -6,7 +6,9 @@
             <p class="text-6xl" aria-hidden="true">🎉</p>
             <h1 class="mt-4 text-4xl font-extrabold sm:text-5xl">You’re all set, {{ \Illuminate\Support\Str::of($profile->full_name)->before(' ') }}!</h1>
             <p class="mx-auto mt-3 max-w-xl text-white/60">
-                @if ($profile->alerts_consent && $profile->alert_frequency !== 'never')
+                @if ($profile->needsEmailConfirmation())
+                    One step left: open the link we email to {{ $profile->email }} to start your {{ $profile->alert_frequency }} job alerts.
+                @elseif ($profile->alerts_consent && $profile->alert_frequency !== 'never')
                     Your {{ $profile->alert_frequency }} job alerts are on.
                 @else
                     Your profile is saved.
@@ -20,12 +22,12 @@
         </div>
     </section>
 
-    <div class="container-page relative z-10 -mt-16 grid gap-8 lg:grid-cols-12">
+    <div class="container-page relative z-10 -mt-16 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <section class="lg:col-span-12" aria-labelledby="recommended">
             <div class="card p-6 sm:p-8">
                 <h2 id="recommended" class="text-2xl font-extrabold">Picked for you</h2>
                 <p class="mt-1 text-sm text-ink-500">Based on your skills{{ $job ? ' and the role you viewed' : '' }}.</p>
-                <div class="mt-6 grid gap-4">
+                <div class="mt-6 grid grid-cols-1 gap-4">
                     @forelse ($recommended as $other)
                         <x-job-card :job="$other" />
                     @empty

@@ -76,7 +76,7 @@
                 <div class="prose-job mt-4 max-w-3xl">
                     <p>The percentage is the share of jobs in that field that mention the skill. Many listings only show us a short summary, so the real shares are higher. Use the order as a guide to what to learn or put first on your resume.</p>
                 </div>
-                <div class="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                     @foreach ($trends['field_skills'] as $category => $skills)
                         <div class="card p-6">
                             <h3 class="font-display text-lg font-bold">{{ $label($category) }}</h3>
@@ -93,7 +93,7 @@
 
         <x-ad-slot placement="in-article" class="mt-14" />
 
-        <section class="mt-14 grid gap-6 md:grid-cols-2" aria-label="Seniority, work mode and countries">
+        <section class="mt-14 grid grid-cols-1 gap-6 md:grid-cols-2" aria-label="Seniority, work mode and countries">
             <div class="card p-6">
                 <h2 class="text-xl font-bold">Seniority and work mode</h2>
                 <dl class="mt-4 space-y-2 text-sm">

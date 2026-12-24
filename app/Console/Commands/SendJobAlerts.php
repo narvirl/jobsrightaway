@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Mail\JobAlert;
 use App\Models\JobProfile;
+use App\Services\AlertConfirmations;
 use App\Services\AlertMatcher;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -125,7 +126,7 @@ class SendJobAlerts extends Command
     {
         $sent = JobProfile::where('last_alerted_at', '>', now()->subDay())->distinct()->count('email');
 
-        return max(0, config('jobscraper.alerts_daily_max') - $sent);
+        return max(0, config('jobscraper.alerts_daily_max') - $sent - app(AlertConfirmations::class)->sentToday());
     }
 
     private function failedKey(JobProfile $profile): string
@@ -134,7 +135,7 @@ class SendJobAlerts extends Command
     }
 
     /**
-     * Subscribed profiles due an alert. Only each address's newest profile counts,
+     * Subscribed profiles due an alert. Only each address's newest confirmed profile counts,
      * so someone who went through the funnel several times gets one email.
      * Whoever has waited longest goes first, so nobody is left out when the daily cap is reached.
      *
@@ -145,7 +146,7 @@ class SendJobAlerts extends Command
         return JobProfile::subscribedTo($frequency)
             ->where(fn (Builder $query) => $query->whereNull('last_alerted_at')
                 ->orWhere('last_alerted_at', '<=', now()->subHours(self::MIN_GAP_HOURS[$frequency])))
-            ->whereRaw('id = (select max(latest.id) from job_profiles as latest where latest.email = job_profiles.email)')
+            ->whereRaw('id = (select max(latest.id) from job_profiles as latest where latest.email = job_profiles.email and latest.email_confirmed_at is not null)')
             ->orderBy('last_alerted_at')
             ->orderBy('id');
     }

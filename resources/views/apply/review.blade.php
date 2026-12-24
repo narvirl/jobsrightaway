@@ -9,7 +9,7 @@
         </div>
     </section>
 
-    <div class="container-page relative z-10 -mt-20 grid gap-8 lg:grid-cols-12">
+    <div class="container-page relative z-10 -mt-20 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div class="lg:col-span-8">
             <div class="card overflow-hidden">
                 <div class="flex items-center gap-4 border-b border-ink-100 p-6 sm:p-8">
@@ -20,7 +20,7 @@
                     </div>
                     <a href="{{ route('account.profile') }}" class="btn-ghost !py-2 !text-xs">Edit</a>
                 </div>
-                <dl class="grid gap-x-8 gap-y-4 p-6 text-sm sm:grid-cols-2 sm:p-8">
+                <dl class="grid grid-cols-1 gap-x-8 gap-y-4 p-6 text-sm sm:grid-cols-2 sm:p-8">
                     @foreach ([
                         'Email' => $profile->email,
                         'Phone' => $profile->phone ?: '—',

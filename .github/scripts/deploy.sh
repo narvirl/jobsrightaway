@@ -45,6 +45,7 @@ git merge --ff-only "$TARGET_SHA"
 "$PHP" "$COMPOSER_PHAR" install --no-dev --optimize-autoloader --no-interaction --no-progress
 "$PHP" artisan migrate --force
 "$PHP" artisan optimize
+"$PHP" artisan jobs:warm-counts || echo "!! jobs:warm-counts failed (the first visitors wait a little longer)"
 
 "$PHP" artisan up
 trap - EXIT

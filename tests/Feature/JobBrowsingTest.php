@@ -43,9 +43,11 @@ class JobBrowsingTest extends TestCase
             ->assertDontSee('Python Onsite Engineer');
     }
 
-    public function test_invalid_filter_values_are_rejected(): void
+    public function test_invalid_filter_values_are_left_out_of_the_search(): void
     {
-        $this->get('/jobs?mode[]=moon')->assertSessionHasErrors('mode.0');
+        $this->get('/jobs?mode[]=moon&q=php&page=3')
+            ->assertRedirect(route('jobs.index', ['q' => 'php']))
+            ->assertSessionHas('status');
     }
 
     public function test_job_page_counts_views_and_links_into_the_funnel(): void

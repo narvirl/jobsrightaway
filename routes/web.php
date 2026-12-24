@@ -80,6 +80,8 @@ Route::get('/{landing}', [JobController::class, 'landing'])->whereIn('landing', 
 Route::get('/help/{slug}', [HelpController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('help.show');
 
 Route::middleware('signed')->group(function () {
+    Route::get('/alerts/confirm/{profile}', [AlertController::class, 'askToStart'])->name('alerts.confirm');
+    Route::post('/alerts/confirm/{profile}', [AlertController::class, 'start'])->middleware('throttle:30,1');
     Route::get('/alerts/unsubscribe/{profile}', [AlertController::class, 'confirm'])->name('alerts.unsubscribe');
     Route::post('/alerts/unsubscribe/{profile}', [AlertController::class, 'unsubscribe'])->middleware('throttle:30,1');
 });
@@ -90,7 +92,7 @@ Route::controller(SeoController::class)->group(function () {
     Route::get('/llms.txt', 'llmsText')->name('llms');
     Route::get('/sitemap.xml', 'index')->name('sitemap');
     Route::get('/sitemaps/pages.xml', 'pages')->name('sitemap.pages');
-    Route::get('/sitemaps/jobs-{page}.xml', 'jobs')->whereNumber('page')->name('sitemap.jobs');
+    Route::get('/sitemaps/jobs-{page}.xml', 'jobs')->where('page', '[0-9]{1,6}')->name('sitemap.jobs');
 
     if ($indexNowKey = config('seo.indexnow.key')) {
         Route::get('/'.$indexNowKey.'.txt', 'indexNowKey')->name('indexnow.key');

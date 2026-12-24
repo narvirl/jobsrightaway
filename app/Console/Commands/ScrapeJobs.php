@@ -166,7 +166,7 @@ class ScrapeJobs extends Command
             return self::FAILURE;
         }
 
-        $facets->flush();
+        $facets->warm();
         $this->table(['Created', 'Updated', 'Skipped', 'Expired'], [array_values($stats)]);
 
         $this->finishRun($run, ScrapeRunStatus::Succeeded, [

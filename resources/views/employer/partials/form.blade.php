@@ -5,7 +5,7 @@
     $applyMethod = old('apply_method', $email ? 'email' : 'url');
 @endphp
 
-<fieldset class="card grid gap-6 p-6 sm:p-8">
+<fieldset class="card grid grid-cols-1 gap-6 p-6 sm:p-8">
     <legend class="sr-only">The role</legend>
     <h2 class="text-xl font-bold">The role</h2>
     <div>
@@ -13,7 +13,7 @@
         <input id="title" name="title" class="field" value="{{ $old('title', $job->title) }}" placeholder="e.g. Senior Flutter Developer" required maxlength="120">
         @error('title')<p class="field-error">{{ $message }}</p>@enderror
     </div>
-    <div class="grid gap-6 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
             <label for="category" class="field-label">Category</label>
             <select id="category" name="category" class="field-select" required>
@@ -74,10 +74,10 @@
     </div>
 </fieldset>
 
-<fieldset class="card mt-6 grid gap-6 p-6 sm:p-8">
+<fieldset class="card mt-6 grid grid-cols-1 gap-6 p-6 sm:p-8">
     <legend class="sr-only">Company and applications</legend>
     <h2 class="text-xl font-bold">Company and applications</h2>
-    <div class="grid gap-6 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
             <label for="company" class="field-label">Company name</label>
             <input id="company" name="company" class="field" value="{{ $old('company', $job->company) }}" required maxlength="120" autocomplete="organization">

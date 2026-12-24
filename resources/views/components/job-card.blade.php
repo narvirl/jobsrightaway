@@ -27,8 +27,8 @@
             @endif
             <span class="chip-brand">{{ $job->work_mode->label() }}</span>
             <span class="chip">{{ $job->job_type->label() }}</span>
-            @if ($job->salary)
-                <span class="chip border-emerald-100 bg-emerald-50 text-emerald-700">{{ $job->salary }}</span>
+            @if ($job->salaryLabel())
+                <span class="chip border-emerald-100 bg-emerald-50 text-emerald-700">{{ $job->salaryLabel() }}</span>
             @endif
         </div>
 

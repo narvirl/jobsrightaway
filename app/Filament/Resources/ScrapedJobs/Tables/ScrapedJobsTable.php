@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\ScrapedJobs\Tables;
 
 use App\Models\JobListing;
-use App\Services\JobFacets;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -107,7 +106,6 @@ class ScrapedJobsTable
                         ->requiresConfirmation()
                         ->action(function (Collection $records): void {
                             $records->reject(fn (JobListing $record): bool => $record->isHidden())->each->hide();
-                            app(JobFacets::class)->flush();
                         })
                         ->deselectRecordsAfterCompletion(),
                     BulkAction::make('unhide')
@@ -116,7 +114,6 @@ class ScrapedJobsTable
                         ->requiresConfirmation()
                         ->action(function (Collection $records): void {
                             $records->filter(fn (JobListing $record): bool => $record->isHidden())->each->unhide();
-                            app(JobFacets::class)->flush();
                         })
                         ->deselectRecordsAfterCompletion(),
                 ]),
@@ -133,7 +130,6 @@ class ScrapedJobsTable
             ->visible(fn (JobListing $record): bool => ! $record->isHidden())
             ->action(function (JobListing $record): void {
                 $record->hide();
-                app(JobFacets::class)->flush();
             });
     }
 
@@ -147,7 +143,6 @@ class ScrapedJobsTable
             ->visible(fn (JobListing $record): bool => $record->isHidden())
             ->action(function (JobListing $record): void {
                 $record->unhide();
-                app(JobFacets::class)->flush();
             });
     }
 

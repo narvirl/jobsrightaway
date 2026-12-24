@@ -101,4 +101,20 @@ class JobClassifierTest extends TestCase
         $this->assertGreaterThan($onsitePriority, $indiaOther);
         $this->assertSame(0, $this->classifier->rankScore(WorkMode::Onsite, false, JobCategory::Engineering, ExperienceLevel::Mid));
     }
+
+    public function test_jobs_outside_tech_are_not_filed_under_tech_categories(): void
+    {
+        $classifier = new JobClassifier;
+
+        foreach (['Director, Beauty & Personal Care', 'Construction Project Manager', 'Payroll Manager', 'Retail Store Manager'] as $title) {
+            $this->assertSame(JobCategory::Other, $classifier->category($title), $title);
+        }
+
+        foreach (['Healthcare Software Project Manager', 'IT Project Manager', 'Engineering Manager'] as $title) {
+            $this->assertSame(JobCategory::Management, $classifier->category($title), $title);
+        }
+
+        $this->assertSame(JobCategory::Management, $classifier->category('Project Manager', 'android, mobile'));
+        $this->assertSame(0, $classifier->rankScore(WorkMode::Remote, true, JobCategory::Other, ExperienceLevel::Senior));
+    }
 }

@@ -98,6 +98,9 @@ return [
     'alerts_per_batch' => (int) env('JOB_ALERTS_PER_BATCH', 8),
     'alerts_daily_max' => (int) env('JOB_ALERTS_DAILY_MAX', 90),
 
+    // The most "confirm your email" messages in any 24 hours. They count towards the daily maximum above.
+    'confirmations_daily_max' => (int) env('ALERT_CONFIRMATIONS_DAILY_MAX', 40),
+
     // Hide listings not seen in a scrape for this many days, or posted longer ago than max_age_days.
     'expire_after_days' => (int) env('JOBSCRAPER_EXPIRE_AFTER_DAYS', 10),
 

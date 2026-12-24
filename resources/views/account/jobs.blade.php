@@ -4,7 +4,7 @@
         <a href="{{ route('employer.create') }}" class="btn-primary">+ Post a job</a>
     </div>
 
-    <div class="grid gap-4">
+    <div class="grid grid-cols-1 gap-4">
         @forelse ($jobs as $job)
             <article class="card p-5 sm:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-3">

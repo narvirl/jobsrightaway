@@ -11,7 +11,7 @@
             <input id="email" name="email" type="email" value="{{ old('email') }}" class="field" autocomplete="email" required>
             @error('email')<p class="field-error">{{ $message }}</p>@enderror
         </div>
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
                 <label for="password" class="field-label">Password</label>
                 <input id="password" name="password" type="password" class="field" autocomplete="new-password" required>

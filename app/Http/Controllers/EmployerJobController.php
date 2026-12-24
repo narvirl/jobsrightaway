@@ -7,7 +7,6 @@ use App\Enums\ReviewStatus;
 use App\Http\Requests\JobPostRequest;
 use App\Models\JobListing;
 use App\Services\JobClassifier;
-use App\Services\JobFacets;
 use App\Services\JobImporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +19,7 @@ use Illuminate\View\View;
  */
 class EmployerJobController extends Controller
 {
-    public function __construct(private JobClassifier $classifier, private JobImporter $importer, private JobFacets $facets) {}
+    public function __construct(private JobClassifier $classifier, private JobImporter $importer) {}
 
     /**
      * Landing page with the posting form (guests see how it works and a sign-up prompt).
@@ -87,7 +86,6 @@ class EmployerJobController extends Controller
         Gate::authorize('update', $job);
 
         $job->update(['review_status' => ReviewStatus::Closed, 'is_active' => false]);
-        $this->facets->flush();
 
         return redirect()->route('account.jobs.index')->with('status', 'Job closed. It no longer appears on the site.');
     }
@@ -125,6 +123,5 @@ class EmployerJobController extends Controller
         $job->save();
 
         $this->importer->syncSkills($job);
-        $this->facets->flush();
     }
 }

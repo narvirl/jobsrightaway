@@ -17,7 +17,7 @@
     </section>
 
     <div class="container-page relative z-10 -mt-10">
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             @forelse ($companies as $row)
                 @php($company = new \App\Models\JobListing(['company' => $row->company]))
                 <a href="{{ route('jobs.index', ['company' => $row->company]) }}" class="card group flex flex-col p-5 transition hover:-translate-y-0.5 hover:shadow-lift">

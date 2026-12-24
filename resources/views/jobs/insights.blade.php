@@ -9,7 +9,7 @@
         </div>
     </section>
 
-    <div class="container-page relative z-10 -mt-20 grid gap-8 lg:grid-cols-12">
+    <div class="container-page relative z-10 -mt-20 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div class="space-y-6 lg:col-span-8">
             @if ($job->skills->isNotEmpty())
                 <section class="card p-6 sm:p-8" data-skill-check aria-labelledby="checklist">
@@ -24,7 +24,7 @@
                         </div>
                     </div>
                     <div class="mt-4 h-2 overflow-hidden rounded-full bg-ink-100"><div data-skill-bar class="h-full w-0 rounded-full bg-gradient-to-r from-brand-500 to-lime-accent transition-all duration-500"></div></div>
-                    <div class="mt-6 grid gap-2 sm:grid-cols-2">
+                    <div class="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         @foreach ($job->skills as $skill)
                             <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-ink-100 p-3.5 text-sm font-medium transition hover:border-brand-400 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                                 <input type="checkbox" class="size-4 accent-brand-600" data-skill="{{ $skill->name }}">
@@ -38,10 +38,10 @@
 
             <section class="card p-6 sm:p-8" aria-labelledby="tips">
                 <h2 id="tips" class="text-2xl font-extrabold">4 ways to stand out</h2>
-                <ol class="mt-5 grid gap-4 sm:grid-cols-2">
+                <ol class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ($insights['tips'] as $tip)
                         <li class="rounded-2xl bg-ink-50 p-5">
-                            <span class="font-display text-3xl font-extrabold text-brand-600/30">0{{ $loop->iteration }}</span>
+                            <span class="font-display text-3xl font-extrabold text-brand-600/30" aria-hidden="true">0{{ $loop->iteration }}</span>
                             <p class="mt-2 text-sm leading-6 text-ink-700">{{ $tip }}</p>
                         </li>
                     @endforeach
@@ -65,8 +65,8 @@
 
             <section class="card p-6 sm:p-8" aria-labelledby="pay">
                 <h2 id="pay" class="text-2xl font-extrabold">Pay snapshot</h2>
-                @if ($job->salary)
-                    <p class="mt-3 text-ink-600">The posting lists <strong class="text-ink-900">{{ $job->salary }}</strong>. Anchor your expectations to the upper half if you match most of the skills above.</p>
+                @if ($job->salaryLabel())
+                    <p class="mt-3 text-ink-600">The posting lists <strong class="text-ink-900">{{ $job->salaryLabel() }}</strong>. Anchor your expectations to the upper half if you match most of the skills above.</p>
                 @else
                     <p class="mt-3 text-ink-600">{{ $job->company }} didn’t publish a range. Compare with similar {{ $job->experience_level->label() }} roles that do:</p>
                     <a href="{{ route('jobs.index', ['category' => $job->category->value, 'salary' => 1, 'level' => [$job->experience_level->value]]) }}" class="mt-3 inline-block text-sm font-semibold text-brand-600">See salaries for similar roles →</a>

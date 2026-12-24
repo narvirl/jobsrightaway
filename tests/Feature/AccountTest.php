@@ -184,6 +184,7 @@ class AccountTest extends TestCase
         $this->actingAs($user)->get('/admin')->assertForbidden();
 
         $this->artisan('users:make-admin', ['email' => $user->email])->assertSuccessful();
-        $this->actingAs($user->fresh())->get('/admin')->assertOk();
+        $this->signInToAdmin($user->fresh());
+        $this->get('/admin')->assertOk();
     }
 }

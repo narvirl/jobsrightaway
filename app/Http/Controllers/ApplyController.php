@@ -40,6 +40,9 @@ class ApplyController extends Controller
      */
     public function go(Request $request, JobListing $job, VisitorCounter $counter): RedirectResponse
     {
+        // Never forward to a link nobody has reviewed yet, or to one of a closed job.
+        abort_unless($job->isLive(), 410, 'This job is no longer available.');
+
         if ($counter->isBot($request)) {
             return redirect()->away($job->apply_url);
         }

@@ -42,6 +42,12 @@ class JobSearch
             return $query->paginate($perPage);
         }
 
+        // A search for symbols alone ("%", "_") would match every job, so it finds none.
+        if (! SearchText::isSearchable($keywords)) {
+            return JobListing::query()->whereRaw('1 = 0')->paginate($perPage);
+        }
+
+        $keywords = SearchText::withoutWildcards($keywords);
         $search = JobListing::search($keywords);
 
         if ($search->model->searchableUsing() instanceof DatabaseEngine) {
