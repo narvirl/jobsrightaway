@@ -43,7 +43,7 @@ class HiringTrends
      */
     public function all(): array
     {
-        return Cache::remember(self::CACHE_KEY, self::TTL_SECONDS, function () {
+        return Cache::flexible(self::CACHE_KEY, [self::TTL_SECONDS, 86400], function () {
             $rows = $this->fieldRows();
             $jobs = $rows->sum('jobs');
             $fields = $rows

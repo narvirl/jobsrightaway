@@ -7,7 +7,7 @@
             <p class="mt-5 text-lg text-white/65">We collect fresh openings from company career pages and public job boards every day, tidy them up, and make them searchable by skill, location and job type.</p>
         </div>
     </section>
-    <div class="container-page mt-12 grid max-w-5xl gap-6 md:grid-cols-3">
+    <div class="container-page mt-12 grid grid-cols-1 max-w-5xl gap-6 md:grid-cols-3">
         @foreach ([['🔄', 'Refreshed daily', 'Our crawler runs every morning, adds new roles and retires closed ones.'], ['🧭', 'Organised for you', 'Each job is tagged with skills, work mode, job type and seniority.'], ['🤝', 'Apply at the source', 'You always apply on the employer’s own site. We never apply on your behalf.']] as [$icon, $title, $text])
             <div class="card p-6"><p class="text-3xl">{{ $icon }}</p><p class="mt-3 font-display text-lg font-bold">{{ $title }}</p><p class="mt-2 text-sm text-ink-600">{{ $text }}</p></div>
         @endforeach

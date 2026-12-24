@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\DB;
  */
 class JobFacets
 {
-    private const TTL_SECONDS = 900;
+    /** Fresh for 15 minutes; for a day after that the old numbers are served while one request recounts them. */
+    private const TTL_SECONDS = [900, 86400];
 
     /**
      * @return array<string, int>
      */
     public function counts(string $column): array
     {
-        return Cache::remember("facets.{$column}", self::TTL_SECONDS, fn () => JobListing::active()
+        return Cache::flexible("facets.{$column}", self::TTL_SECONDS, fn () => JobListing::active()
             ->selectRaw("{$column} as value, count(*) as total")
             ->groupBy($column)
             ->orderByDesc('total')
@@ -33,7 +34,7 @@ class JobFacets
     public function topSkills(int $limit = 24): array
     {
         // The cache only stores plain arrays (cache.serializable_classes = false), so rebuild objects after.
-        $rows = Cache::remember("facets.skills.{$limit}", self::TTL_SECONDS, fn () => DB::table('skills')
+        $rows = Cache::flexible("facets.skills.{$limit}", self::TTL_SECONDS, fn () => DB::table('skills')
             ->join('job_listing_skill', 'skills.id', '=', 'job_listing_skill.skill_id')
             ->join('job_listings', 'job_listings.id', '=', 'job_listing_skill.job_listing_id')
             ->whereIn('job_listings.id', JobListing::active()->select('id'))
@@ -55,7 +56,7 @@ class JobFacets
      */
     public function topLocations(int $limit = 12): array
     {
-        return Cache::remember("facets.locations.{$limit}", self::TTL_SECONDS, fn () => JobListing::active()
+        return Cache::flexible("facets.locations.{$limit}", self::TTL_SECONDS, fn () => JobListing::active()
             ->whereNotNull('location')
             ->where('work_mode', '!=', WorkMode::Remote)
             ->where('location', 'not like', '%|%')
@@ -73,7 +74,7 @@ class JobFacets
      */
     public function topCompanies(int $limit = 12): array
     {
-        return Cache::remember("facets.companies.{$limit}", self::TTL_SECONDS, fn () => JobListing::active()
+        return Cache::flexible("facets.companies.{$limit}", self::TTL_SECONDS, fn () => JobListing::active()
             ->where('company', '!=', 'Confidential')
             ->selectRaw('company, count(*) as total')
             ->groupBy('company')
@@ -88,11 +89,11 @@ class JobFacets
      */
     public function stats(): array
     {
-        return Cache::remember('facets.stats', self::TTL_SECONDS, fn () => [
+        return Cache::flexible('facets.stats', self::TTL_SECONDS, fn () => [
             'jobs' => JobListing::active()->count(),
             'companies' => JobListing::active()->distinct()->count('company'),
             'remote' => JobListing::active()->where('work_mode', WorkMode::Remote)->count(),
-            'today' => JobListing::active()->where('created_at', '>=', now()->subDay())->count(),
+            'today' => JobListing::active()->filter(['posted' => 1])->count(),
         ]);
     }
 
@@ -103,7 +104,7 @@ class JobFacets
      */
     public function focusCounts(): array
     {
-        return Cache::remember('facets.focus', self::TTL_SECONDS, fn () => [
+        return Cache::flexible('facets.focus', self::TTL_SECONDS, fn () => [
             'flutter' => JobListing::active()->whereHas('skills', fn ($skill) => $skill->where('slug', 'flutter'))->count(),
             'india' => JobListing::active()->where('is_india', true)->count(),
         ]);

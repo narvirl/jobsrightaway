@@ -13,7 +13,7 @@
         </div>
     </section>
 
-    <div class="container-page relative z-10 -mt-20 grid gap-8 lg:grid-cols-12">
+    <div class="container-page relative z-10 -mt-20 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div class="lg:col-span-8">
             <div class="card overflow-hidden">
                 {{-- Phase indicator --}}

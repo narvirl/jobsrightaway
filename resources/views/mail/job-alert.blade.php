@@ -36,8 +36,8 @@
                                             <p style="margin:0;font-size:12px;">
                                                 <span style="display:inline-block;background:#f4f2ff;color:#4b37e0;border-radius:99px;padding:3px 10px;margin:0 4px 4px 0;">{{ $job->work_mode->label() }}</span>
                                                 <span style="display:inline-block;background:#f6f6fa;color:#252c50;border-radius:99px;padding:3px 10px;margin:0 4px 4px 0;">{{ $job->job_type->label() }}</span>
-                                                @if ($job->salary)
-                                                    <span style="display:inline-block;background:#ecfdf5;color:#047857;border-radius:99px;padding:3px 10px;margin:0 4px 4px 0;">{{ $job->salary }}</span>
+                                                @if ($job->salaryLabel())
+                                                    <span style="display:inline-block;background:#ecfdf5;color:#047857;border-radius:99px;padding:3px 10px;margin:0 4px 4px 0;">{{ $job->salaryLabel() }}</span>
                                                 @endif
                                             </p>
                                         </td>

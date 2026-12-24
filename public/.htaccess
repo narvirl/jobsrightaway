@@ -13,10 +13,8 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirect Trailing Slashes If Not A Folder...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    # Trailing slashes and the www address are redirected by App\Http\Middleware\RedirectToCanonicalUrl. Here
+    # %{REQUEST_URI} is already rewritten to /release/public/..., so a redirect would expose that folder.
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d

@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\JobListing;
 use App\Models\Skill;
+use App\Services\CityNames;
+use App\Services\SearchText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class SearchSuggestionsController extends Controller
 {
@@ -13,11 +16,11 @@ class SearchSuggestionsController extends Controller
     {
         $q = trim((string) $request->get('q', ''));
 
-        if (strlen($q) < 2) {
+        if (strlen($q) < 2 || ! SearchText::isSearchable($q)) {
             return response()->json([]);
         }
 
-        $like = '%'.$q.'%';
+        $like = '%'.SearchText::withoutWildcards($q).'%';
 
         $titles = JobListing::active()
             ->where('title', 'like', $like)
@@ -51,12 +54,18 @@ class SearchSuggestionsController extends Controller
     {
         $q = trim((string) $request->get('q', ''));
 
-        if (strlen($q) < 2) {
+        if (strlen($q) < 2 || ! SearchText::isSearchable($q)) {
             return response()->json([]);
         }
 
+        $spellings = CityNames::spellings($q);
+
         $suggestions = JobListing::active()
-            ->where('location', 'like', '%'.$q.'%')
+            ->where(function ($query) use ($spellings) {
+                foreach ($spellings as $spelling) {
+                    $query->orWhere('location', 'like', '%'.SearchText::withoutWildcards($spelling).'%');
+                }
+            })
             ->distinct()
             ->orderByRaw('COUNT(*) DESC')
             ->groupBy('location')
@@ -64,7 +73,7 @@ class SearchSuggestionsController extends Controller
             ->pluck('location')
             ->prepend('Remote')
             ->unique()
-            ->filter(fn ($l) => str_contains(strtolower($l), strtolower($q)))
+            ->filter(fn ($l) => Str::contains($l, $spellings, ignoreCase: true))
             ->values();
 
         return response()->json($suggestions);

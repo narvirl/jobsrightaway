@@ -21,7 +21,8 @@ class LandingPages
     /** A company page with fewer live jobs than this is served but kept out of the index. */
     public const MIN_INDEXABLE_COMPANY_JOBS = 10;
 
-    private const STATS_TTL_SECONDS = 900;
+    /** Fresh for 15 minutes; for a day after that the old numbers are served while one request recounts them. */
+    private const STATS_TTL_SECONDS = [900, 86400];
 
     /** URL base and search wording for each category. */
     private const CATEGORIES = [
@@ -170,7 +171,7 @@ class LandingPages
     {
         $filters = $this->find($slug)['filters'] ?? [];
 
-        return Cache::remember("landing.stats.{$slug}", self::STATS_TTL_SECONDS, function () use ($filters) {
+        return Cache::flexible("landing.stats.{$slug}", self::STATS_TTL_SECONDS, function () use ($filters) {
             $query = fn () => JobListing::active()->filter($filters);
 
             return [
@@ -202,7 +203,7 @@ class LandingPages
      */
     public function counts(): array
     {
-        return Cache::remember('landing.counts', self::STATS_TTL_SECONDS, fn () => collect($this->all())
+        return Cache::flexible('landing.counts', self::STATS_TTL_SECONDS, fn () => collect($this->all())
             ->map(fn (array $page) => JobListing::active()->filter($page['filters'])->count())
             ->all());
     }

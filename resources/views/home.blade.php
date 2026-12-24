@@ -57,7 +57,7 @@
         <div class="absolute -top-40 sm:animate-float -left-32 size-[34rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
         <div class="absolute -right-24 sm:animate-float bottom-[-12rem] size-[30rem] rounded-full bg-lime-accent/20 blur-[120px] [animation-delay:-4s]"></div>
 
-        <div class="container-page relative grid items-center gap-14 pt-16 pb-24 lg:grid-cols-12 lg:pt-24 lg:pb-32">
+        <div class="container-page relative grid grid-cols-1 items-center gap-14 pt-16 pb-24 lg:grid-cols-12 lg:pt-24 lg:pb-32">
             <div class="lg:col-span-7">
                 <p class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-white/80 backdrop-blur">
                     <span class="relative flex size-2"><span class="absolute inline-flex size-full animate-ping rounded-full bg-lime-accent opacity-75"></span><span class="relative inline-flex size-2 rounded-full bg-lime-accent"></span></span>
@@ -124,7 +124,7 @@
     {{-- Stats --}}
     <section class="container-page relative z-10 -mt-12">
         <dl class="grid grid-cols-2 overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-lift md:grid-cols-4">
-            @foreach ([['Live jobs', $stats['jobs']], ['Hiring companies', $stats['companies']], ['Remote roles', $stats['remote']], ['Added in 24h', $stats['today']]] as [$label, $value])
+            @foreach ([['Live jobs', $stats['jobs']], ['Hiring companies', $stats['companies']], ['Remote roles', $stats['remote']], ['Posted in 24h', $stats['today']]] as [$label, $value])
                 <div class="border-ink-100 p-6 text-center not-last:border-r max-md:[&:nth-child(2)]:border-r-0 max-md:[&:nth-child(-n+2)]:border-b">
                     <dt class="text-xs font-semibold tracking-wide text-ink-400 uppercase">{{ $label }}</dt>
                     <dd class="mt-1 font-display text-3xl font-extrabold text-ink-900" data-count="{{ $value }}">{{ number_format($value) }}</dd>
@@ -161,7 +161,7 @@
                         <a href="{{ route('account.profile') }}#alerts" class="text-sm font-medium text-ink-400 hover:text-ink-700">Refine skills</a>
                     </div>
                 </div>
-                <div class="mt-8 grid gap-4 lg:grid-cols-2">
+                <div class="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
                     @foreach ($pickedForYou as $job)
                         <x-job-card :job="$job" />
                     @endforeach
@@ -244,11 +244,11 @@
     </section>
 
     {{-- Latest jobs + sidebar --}}
-    <section class="container-page mt-20 grid gap-8 lg:grid-cols-12">
+    <section class="container-page mt-20 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div class="lg:col-span-8">
             <p class="eyebrow">Just posted</p>
             <h2 class="mt-2 text-3xl font-extrabold sm:text-4xl">Fresh off the boards</h2>
-            <div class="mt-8 grid gap-4">
+            <div class="mt-8 grid grid-cols-1 gap-4">
                 @foreach ($latest as $job)
                     <x-job-card :job="$job" />
                     @if ($loop->iteration === 4)
@@ -289,9 +289,9 @@
                 @php($max = max(1, collect($skills)->max('total')))
                 @foreach ($skills as $skill)
                     <a href="{{ app(\App\Services\LandingPages::class)->url(['skills' => [$skill->slug]]) }}"
-                       class="rounded-full border border-white/20 bg-white/10 px-4 py-2 font-medium backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:text-brand-700"
+                       class="rounded-full border border-white/20 bg-ink-900/30 px-4 py-2 font-medium backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:text-brand-700"
                        style="font-size: {{ round(0.8 + ($skill->total / $max) * 0.5, 2) }}rem">
-                        {{ $skill->name }} <span class="text-xs opacity-60">{{ $skill->total }}</span>
+                        {{ $skill->name }} <span class="text-xs opacity-80">{{ $skill->total }}</span>
                     </a>
                 @endforeach
             </div>
@@ -316,7 +316,7 @@
 
     {{-- Alerts CTA --}}
     <section class="container-page mt-20">
-        <div class="grid items-center gap-8 rounded-[2rem] bg-ink-900 p-8 text-white sm:p-12 lg:grid-cols-2">
+        <div class="grid grid-cols-1 items-center gap-8 rounded-[2rem] bg-ink-900 p-8 text-white sm:p-12 lg:grid-cols-2">
             <div>
                 <h2 class="text-3xl font-extrabold sm:text-4xl">Let the right jobs <span class="text-lime-accent">find you.</span></h2>
                 <p class="mt-4 text-white/60">Build a 60-second profile and we’ll email you new roles that match your skills, daily or weekly. Unsubscribe any time.</p>
@@ -331,7 +331,7 @@
     <section class="container-page mt-20" aria-labelledby="career-guides">
         <p class="eyebrow">Career guides</p>
         <h2 id="career-guides" class="mt-2 text-3xl font-extrabold sm:text-4xl">Get ready before you apply</h2>
-        <div class="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             @foreach ($guides as $guide)
                 <a href="{{ route('help.show', $guide['slug']) }}" class="card group p-6 transition hover:shadow-lift">
                     <h3 class="font-display text-lg font-bold text-ink-900 group-hover:text-brand-700">{{ $guide['title'] }}</h3>
@@ -346,7 +346,7 @@
     <section class="container-page mt-20" id="faq">
         <p class="eyebrow">Common questions</p>
         <h2 class="mt-2 text-3xl font-extrabold sm:text-4xl">Before you start</h2>
-        <div class="mt-8 grid gap-4 md:grid-cols-2">
+        <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
             @foreach ($questions as $article)
                 <div class="card p-6">
                     <h3 class="font-display text-lg font-bold text-ink-900">{{ $article['question'] }}</h3>

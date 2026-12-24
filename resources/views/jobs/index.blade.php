@@ -71,6 +71,8 @@
     }
     $activeCount = collect(['location', 'type', 'mode', 'level', 'category', 'skills', 'posted', 'salary', 'india', 'company'])
         ->sum(fn ($key) => count(array_filter((array) ($filters[$key] ?? []))));
+    // The counts cover every live job, so they only fit while no search or filter is on.
+    $showCounts = $activeCount === 0 && empty($filters['q']);
 @endphp
 
 <x-layout :canonical="$seo['canonical']" :robots="$seo['robots']" :title="$pageTitle" :description="$metaDescription">
@@ -118,7 +120,7 @@
             <script type="application/ld+json">{!! $landingSchema !!}</script>
         </x-slot:head>
     @endif
-    <form id="job-filters" action="{{ route('jobs.index') }}" method="GET" data-autosubmit>
+    <form id="job-filters" action="{{ route('jobs.index') }}" method="GET" data-autosubmit data-default-sort="{{ $defaultSort }}">
         {{-- Search band --}}
         <section class="relative overflow-hidden bg-ink-950 pt-10 pb-20 text-white">
             <div class="bg-grid absolute inset-0"></div>
@@ -153,7 +155,7 @@
             </div>
         </section>
 
-        <div class="container-page relative z-10 -mt-10 grid gap-6 lg:grid-cols-12">
+        <div class="container-page relative z-10 -mt-10 has-[#filters-panel:not(.hidden)]:z-50 grid grid-cols-1 gap-6 lg:grid-cols-12">
             {{-- Filters --}}
             <aside id="filters-panel" class="fixed inset-0 z-50 hidden overflow-y-auto bg-ink-950/50 backdrop-blur-sm lg:static lg:z-auto lg:col-span-3 lg:block lg:overflow-visible lg:bg-transparent lg:backdrop-blur-none" aria-label="Filters">
                 <div class="ml-auto min-h-full w-[88%] max-w-sm bg-white p-5 lg:rounded-card lg:border lg:border-ink-100 lg:shadow-soft lg:sticky lg:top-24 lg:min-h-0 lg:w-auto lg:max-w-none">
@@ -176,7 +178,7 @@
                                         <input type="checkbox" name="mode[]" value="{{ $mode->value }}" class="peer sr-only" @checked(in_array($mode->value, $selected('mode')))>
                                         <span class="block rounded-xl border border-ink-100 px-2 py-2 text-center text-xs font-semibold text-ink-600 transition peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400 hover:border-ink-200">
                                             {{ $mode->label() }}
-                                            <span class="block text-[10px] font-medium opacity-70">{{ number_format($facets['work_mode'][$mode->value] ?? 0) }}</span>
+                                            @if ($showCounts)<span class="block text-[10px] font-medium opacity-80">{{ number_format($facets['work_mode'][$mode->value] ?? 0) }}</span>@endif
                                         </span>
                                     </label>
                                 @endforeach
@@ -188,7 +190,7 @@
                             @foreach (JobType::cases() as $type)
                                 <label class="filter-option">
                                     <span class="flex items-center gap-2.5"><input type="checkbox" name="type[]" value="{{ $type->value }}" @checked(in_array($type->value, $selected('type')))> {{ $type->label() }}</span>
-                                    <span class="text-xs text-ink-400">{{ number_format($facets['job_type'][$type->value] ?? 0) }}</span>
+                                    @if ($showCounts)<span class="text-xs text-ink-400">{{ number_format($facets['job_type'][$type->value] ?? 0) }}</span>@endif
                                 </label>
                             @endforeach
                         </fieldset>
@@ -198,18 +200,18 @@
                             @foreach (ExperienceLevel::cases() as $level)
                                 <label class="filter-option">
                                     <span class="flex items-center gap-2.5"><input type="checkbox" name="level[]" value="{{ $level->value }}" @checked(in_array($level->value, $selected('level')))> {{ $level->label() }}</span>
-                                    <span class="text-xs text-ink-400">{{ number_format($facets['experience_level'][$level->value] ?? 0) }}</span>
+                                    @if ($showCounts)<span class="text-xs text-ink-400">{{ number_format($facets['experience_level'][$level->value] ?? 0) }}</span>@endif
                                 </label>
                             @endforeach
                         </fieldset>
 
                         <fieldset>
                             <legend class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">Category</legend>
-                            <select name="category" class="field-select !py-2.5">
+                            <select name="category" aria-label="Category" class="field-select !py-2.5">
                                 <option value="">All categories</option>
                                 @foreach (JobCategory::cases() as $category)
                                     @continue(empty($facets['category'][$category->value]))
-                                    <option value="{{ $category->value }}" @selected(($filters['category'] ?? '') === $category->value)>{{ $category->label() }} ({{ number_format($facets['category'][$category->value]) }})</option>
+                                    <option value="{{ $category->value }}" @selected(($filters['category'] ?? '') === $category->value)>{{ $category->label() }}{{ $showCounts ? ' ('.number_format($facets['category'][$category->value]).')' : '' }}</option>
                                 @endforeach
                             </select>
                         </fieldset>
@@ -228,7 +230,7 @@
 
                         <fieldset>
                             <legend class="mb-2 text-xs font-bold tracking-wider text-ink-400 uppercase">Date posted</legend>
-                            <select name="posted" class="field-select !py-2.5">
+                            <select name="posted" aria-label="Date posted" class="field-select !py-2.5">
                                 <option value="">Any time</option>
                                 @foreach ([1 => 'Last 24 hours', 3 => 'Last 3 days', 7 => 'Last 7 days', 14 => 'Last 14 days', 30 => 'Last 30 days'] as $days => $label)
                                     <option value="{{ $days }}" @selected((int) ($filters['posted'] ?? 0) === $days)>{{ $label }}</option>
@@ -264,7 +266,7 @@
                         </button>
                         <label class="flex items-center gap-2 text-sm text-ink-500">
                             <span class="hidden sm:inline">Sort</span>
-                            <select name="sort" class="appearance-none cursor-pointer rounded-full border border-ink-100 bg-ink-50 py-2 pr-8 pl-3 text-sm font-medium text-ink-800 outline-none focus:border-brand-500" style="background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%236b7280'%3E%3Cpath fill-rule='evenodd' d='M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E\");background-repeat:no-repeat;background-position:right 0.5rem center;background-size:1rem">
+                            <select name="sort" aria-label="Sort jobs" class="sort-select">
                                 <option value="recommended" @selected($sort === 'recommended')>Recommended</option>
                                 <option value="newest" @selected($sort === 'newest')>Newest</option>
                                 <option value="relevant" @selected($sort === 'relevant')>Most relevant</option>
@@ -294,7 +296,7 @@
 
                 <x-ad-slot placement="leaderboard" class="mb-4" />
 
-                <div class="grid gap-4">
+                <div class="grid grid-cols-1 gap-4">
                     @forelse ($jobs as $job)
                         <x-job-card :job="$job" @class(['animate-rise' => $loop->index >= 2]) style="animation-delay: {{ min($loop->index, 8) * 40 }}ms" />
                         @if ($loop->iteration % config('ads.in_feed_every') === 0 && ! $loop->last)
@@ -304,6 +306,9 @@
                         <div class="card px-6 py-16 text-center">
                             <p class="text-5xl">🔭</p>
                             <h2 class="mt-4 text-2xl font-bold">No jobs match… yet</h2>
+                            @if ($spelling)
+                                <p class="mt-3 text-ink-700">Did you mean <a href="{{ route('jobs.index', [...\Illuminate\Support\Arr::except($filters, ['page']), 'q' => $spelling]) }}" class="font-semibold text-brand-700 underline">{{ $spelling }}</a>?</p>
+                            @endif
                             <p class="mx-auto mt-2 max-w-sm text-ink-500">Try fewer filters or a broader keyword. New roles land every morning.</p>
                             <div class="mt-6 flex justify-center gap-3">
                                 <a href="{{ route('jobs.index') }}" class="btn-dark">Clear filters</a>
@@ -333,7 +338,7 @@
     </form>
 
     @if ($landing)
-        <div class="container-page mt-16 grid gap-10 lg:grid-cols-12">
+        <div class="container-page mt-16 grid grid-cols-1 gap-10 lg:grid-cols-12">
             <section class="lg:col-span-8" aria-labelledby="landing-faq">
                 <h2 id="landing-faq" class="text-2xl font-extrabold">{{ ucfirst($landing['phrase']) }}: common questions</h2>
                 <div class="mt-6 space-y-6">

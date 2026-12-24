@@ -34,7 +34,7 @@ class ProfileController extends Controller
     public function show(Request $request, int $step, JobFacets $facets): View|RedirectResponse
     {
         if ($request->filled('job')) {
-            $job = JobListing::active()->where('slug', $request->string('job'))->first();
+            $job = JobListing::live()->where('slug', $request->string('job'))->first();
             $request->session()->put(self::DRAFT.'.job_id', $job?->id);
         }
 

@@ -1,5 +1,5 @@
 <x-account-shell title="Saved jobs" :subtitle="$jobs->total().' '.\Illuminate\Support\Str::plural('job', $jobs->total()).' saved'">
-    <div class="grid gap-4">
+    <div class="grid grid-cols-1 gap-4">
         @forelse ($jobs as $job)
             <div @class(['relative', 'opacity-60' => ! $job->isLive()])>
                 <x-job-card :job="$job" />

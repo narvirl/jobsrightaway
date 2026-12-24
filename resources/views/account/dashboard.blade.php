@@ -1,5 +1,5 @@
 <x-account-shell :title="'Hi, '.\Illuminate\Support\Str::before($user->name, ' ')" subtitle="Your job search at a glance">
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div class="card p-5">
             <p class="text-xs font-bold tracking-wider text-ink-400 uppercase">Profile</p>
             <p class="mt-1 font-display text-3xl font-extrabold">{{ $profile?->completeness() ?? 0 }}%</p>
@@ -43,7 +43,7 @@
             <h2 class="text-xl font-extrabold">Recommended for you</h2>
             <a href="{{ route('jobs.index', array_filter(['q' => $profile?->current_title])) }}" class="text-sm font-semibold text-brand-600">More jobs →</a>
         </div>
-        <div class="mt-4 grid gap-4">
+        <div class="mt-4 grid grid-cols-1 gap-4">
             @forelse ($recommended as $job)
                 <x-job-card :job="$job" />
             @empty
@@ -52,7 +52,7 @@
         </div>
     </section>
 
-    <div class="mt-8 grid gap-6 xl:grid-cols-2">
+    <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <section class="card p-6">
             <h2 class="text-lg font-extrabold">Recently saved</h2>
             <ul class="mt-3 divide-y divide-ink-50">

@@ -11,10 +11,14 @@ use App\Services\JobFacets;
 use App\Services\JobSearch;
 use App\Services\LandingPages;
 use App\Services\RoleInsights;
+use App\Services\SpellingSuggester;
 use App\Services\VisitorCounter;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -22,7 +26,7 @@ class JobController extends Controller
 {
     public function index(Request $request, JobFacets $facets, JobSearch $search, LandingPages $landings): View|RedirectResponse
     {
-        $filters = $request->validate([
+        $validator = Validator::make($request->query(), [
             'q' => ['nullable', 'string', 'max:100'],
             'location' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', 'array'],
@@ -40,6 +44,16 @@ class JobController extends Controller
             'company' => ['nullable', 'string', 'max:200'],
             'sort' => ['nullable', Rule::in(['recommended', 'newest', 'relevant', 'popular'])],
         ]);
+
+        // An old or mistyped link still gets results: drop the filters that aren't valid and say so.
+        if ($validator->fails()) {
+            $invalid = array_unique(array_map(fn (string $key) => Str::before($key, '.'), $validator->errors()->keys()));
+
+            return redirect()->route('jobs.index', Arr::except($request->query(), [...$invalid, 'page']))
+                ->with('status', 'Part of that search link wasn’t valid, so we left it out.');
+        }
+
+        $filters = $validator->validated();
 
         // A search that is exactly one of the landing pages moves there, so links and rankings collect on one URL.
         if ($landing = $landings->matching($filters)) {
@@ -77,12 +91,21 @@ class JobController extends Controller
         $sort = $filters['sort'] ?? (empty($filters['q']) ? 'recommended' : 'relevant');
         $jobs = $search->paginate($filters, $sort, 20)->withQueryString();
 
+        $seo = $landing ? $this->landingSeo($request, $landing) : $this->listingSeo($request, $filters, $jobs->total());
+
+        // Page numbers past the end have no jobs to index.
+        if ($jobs->currentPage() > $jobs->lastPage()) {
+            $seo['robots'] = 'noindex, follow';
+        }
+
         return view('jobs.index', [
             'jobs' => $jobs,
+            'spelling' => $jobs->total() === 0 ? app(SpellingSuggester::class)->suggest((string) ($filters['q'] ?? '')) : null,
+            'defaultSort' => empty($filters['q']) ? 'recommended' : 'relevant',
             'filters' => $filters,
             'sort' => $sort,
             'landing' => $landing,
-            'seo' => $landing ? $this->landingSeo($request, $landing) : $this->listingSeo($request, $filters, $jobs->total()),
+            'seo' => $seo,
             'facets' => [
                 'category' => $facets->counts('category'),
                 'job_type' => $facets->counts('job_type'),

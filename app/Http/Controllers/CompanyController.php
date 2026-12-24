@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\JobListing;
+use App\Services\SearchText;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
@@ -18,10 +19,10 @@ class CompanyController extends Controller
         $search = trim((string) ($validated['q'] ?? ''));
         $page = max(1, (int) $request->input('page', 1));
 
-        $allItems = Cache::remember('companies.index.'.sha1($search), 300, function () use ($search) {
+        $allItems = Cache::flexible('companies.index.'.sha1($search), [300, 3600], function () use ($search) {
             return JobListing::active()
                 ->where('company', '!=', 'Confidential')
-                ->when($search !== '', fn ($q) => $q->where('company', 'like', "%{$search}%"))
+                ->when($search !== '', fn ($q) => $q->where('company', 'like', '%'.SearchText::withoutWildcards($search).'%'))
                 ->selectRaw('company, count(*) as total, sum(case when work_mode = ? then 1 else 0 end) as remote_total, max(posted_at) as latest_post', ['remote'])
                 ->groupBy('company')
                 ->orderByDesc('total')

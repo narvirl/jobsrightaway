@@ -20,7 +20,7 @@ class JobImporter
     /** @var array<string, int> */
     private array $skillIds = [];
 
-    public function __construct(private JobClassifier $classifier) {}
+    public function __construct(private JobClassifier $classifier, private JobCopies $copies) {}
 
     /**
      * @return array{created: int, updated: int, skipped: int, expired: int}
@@ -58,6 +58,7 @@ class JobImporter
         }
 
         $stats['expired'] = $this->expireStale();
+        $this->copies->mark();
 
         return $stats;
     }
@@ -77,8 +78,8 @@ class JobImporter
 
         $source = $this->text($row['source'] ?? 'unknown', 50);
         $company = $this->companyName((string) ($row['company'] ?? ''), $source);
-        $location = $this->text($row['location'] ?? '', 250);
-        $description = $this->text($row['description'] ?? '', 20000);
+        $location = CityNames::correctCountry($this->text($row['location'] ?? '', 250));
+        $description = $this->description((string) ($row['description'] ?? ''));
         $tags = $this->text($row['tags'] ?? '', 1000);
         $experience = $this->text($row['experience'] ?? '', 250);
         $externalId = sha1(Str::lower(preg_replace('/[?&](utm_[a-z]+|ref|trk)=[^&#]*/i', '', $url)));
@@ -197,7 +198,15 @@ class JobImporter
     {
         $salary = $this->text($salary, 120);
 
-        return preg_match('/\d/', $salary) && trim($salary, '- ') !== '' ? trim($salary, '- ') : null;
+        return preg_match('/\d/', $salary) && trim($salary, '- ') !== '' && ! SalaryText::isPlaceholder($salary) ? trim($salary, '- ') : null;
+    }
+
+    /**
+     * The description without the promotional link Arbeitnow adds to the end of its listings.
+     */
+    private function description(string $description): string
+    {
+        return trim(preg_replace('/\s*Find (?:more )?(?:[\w-]+ ){0,3}Jobs in .{2,60}? on Arbeitnow\.?\s*$/iu', '', $this->text($description, 20000)));
     }
 
     private function date(string $value): ?string

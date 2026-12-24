@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CountSiteVisitor;
 use App\Http\Middleware\RedirectAdminHost;
+use App\Http\Middleware\RedirectToCanonicalUrl;
 use App\Http\Middleware\ServeMarkdownToAgents;
 use App\Http\Middleware\SignOutDisabledUsers;
 use App\Http\Middleware\TrackEngagement;
@@ -19,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Mail providers POST here for one-click unsubscribe; the URL signature protects it.
         $middleware->preventRequestForgery(except: ['alerts/unsubscribe/*']);
+
+        // Before anything else, so every page has exactly one address and the redirects need no database.
+        $middleware->prepend(RedirectToCanonicalUrl::class);
+        $middleware->append(AddSecurityHeaders::class);
 
         $middleware->redirectUsersTo(fn () => route('account.dashboard'));
 

@@ -28,7 +28,7 @@
         </div>
     </section>
 
-    <div class="container-page mt-12 grid max-w-5xl gap-6 md:grid-cols-3">
+    <div class="container-page mt-12 grid grid-cols-1 max-w-5xl gap-6 md:grid-cols-3">
         @foreach ([
             ['Job seekers', 'Trouble with your account, saved jobs or job alerts? Tell us the email address you signed up with.'],
             ['Wrong or closed job', 'Send the job’s link and what is wrong with it. We fix or remove listings that are out of date.'],

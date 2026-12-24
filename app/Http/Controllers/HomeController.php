@@ -19,10 +19,11 @@ class HomeController extends Controller
     {
         $latest = JobListing::active()->with('skills')
             ->where('posted_at', '>=', now()->subDays(14)->toDateString())
+            ->where('category', '!=', JobCategory::Other)
             ->recommended()->limit(9)->get();
 
         if ($latest->count() < 3) {
-            $latest = JobListing::active()->with('skills')->latest('posted_at')->latest('id')->limit(9)->get();
+            $latest = JobListing::active()->with('skills')->where('category', '!=', JobCategory::Other)->latest('posted_at')->latest('id')->limit(9)->get();
         }
 
         $categoryCounts = $facets->counts('category');

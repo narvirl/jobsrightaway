@@ -23,7 +23,7 @@ class AccountController extends Controller
         return view('account.dashboard', [
             'user' => $user,
             'profile' => $profile,
-            'savedJobs' => $user->savedJobs()->active()->with('skills')->latest('saved_jobs.created_at')->limit(3)->get(),
+            'savedJobs' => $user->savedJobs()->live()->with('skills')->latest('saved_jobs.created_at')->limit(3)->get(),
             'savedCount' => $user->savedJobs()->count(),
             'recentClicks' => $user->jobClicks()->with('jobListing')->latest('created_at')->limit(5)->get(),
             'applyCount' => $user->jobClicks()->count(),

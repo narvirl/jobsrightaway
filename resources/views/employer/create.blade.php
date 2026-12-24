@@ -1,13 +1,13 @@
 <x-layout title="Post a job for free" :canonical="route('employer.create')" description="Post your job for free on JobsRightAway and reach experienced professionals in India and remote. No fees for employers or job seekers, ever.">
     <section class="relative overflow-hidden bg-ink-950 text-white">
         <div class="bg-grid absolute inset-0"></div>
-        <div class="container-page relative grid gap-10 py-14 lg:grid-cols-12 lg:items-center">
+        <div class="container-page relative grid grid-cols-1 gap-10 py-14 lg:grid-cols-12 lg:items-center">
             <div class="lg:col-span-7">
                 <p class="chip-lime">100% free · for employers and job seekers</p>
                 <h1 class="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">Hire experienced people. <span class="text-lime-accent">Pay nothing.</span></h1>
                 <p class="mt-4 max-w-xl text-lg text-white/70">Thousands of skilled professionals, many recently laid off, search here every day for Flutter, mobile, AI and leadership roles. Post your opening in a few minutes. No fees, no credit card, no catch.</p>
             </div>
-            <ul class="grid gap-3 text-sm lg:col-span-5">
+            <ul class="grid grid-cols-1 gap-3 text-sm lg:col-span-5">
                 @foreach ([
                     ['✓', 'Free to post, free to apply', 'No plans, credits or featured upsells.'],
                     ['👀', 'Seen by the right people', 'Listed alongside thousands of jobs and sent in daily job alerts.'],

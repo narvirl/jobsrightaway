@@ -40,7 +40,7 @@
         </div>
     </section>
 
-    <div class="container-page relative z-10 -mt-20 grid gap-8 lg:grid-cols-12">
+    <div class="container-page relative z-10 -mt-20 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <article class="lg:col-span-8">
             <header class="card p-6 sm:p-8">
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -60,7 +60,7 @@
                             <span class="chip-brand">{{ $job->work_mode->label() }}</span>
                             <span class="chip">{{ $job->job_type->label() }}</span>
                             <span class="chip">{{ $job->experience_level->label() }}</span>
-                            @if ($job->salary)<span class="chip border-emerald-100 bg-emerald-50 text-emerald-700">💰 {{ $job->salary }}</span>@endif
+                            @if ($job->salaryLabel())<span class="chip border-emerald-100 bg-emerald-50 text-emerald-700">💰 {{ $job->salaryLabel() }}</span>@endif
                         </div>
                     </div>
                 </div>
@@ -117,7 +117,7 @@
             @if ($similar->isNotEmpty())
                 <section class="mt-12" aria-labelledby="similar">
                     <h2 id="similar" class="text-2xl font-extrabold">Similar jobs</h2>
-                    <div class="mt-5 grid gap-4">
+                    <div class="mt-5 grid grid-cols-1 gap-4">
                         @foreach ($similar as $other)
                             <x-job-card :job="$other" />
                             @if ($isDetailed && $loop->iteration === 3 && ! $loop->last)
@@ -133,7 +133,7 @@
             <div class="card p-6">
                 <p class="font-display text-lg font-bold">Quick facts</p>
                 <dl class="mt-4 space-y-3 text-sm">
-                    @foreach (['Company' => $job->company, 'Category' => $job->category->label(), 'Job type' => $job->job_type->label(), 'Work mode' => $job->work_mode->label(), 'Level' => $job->experience_level->label(), 'Experience' => $job->experience, 'Salary' => $job->salary ?? 'Not disclosed'] as $label => $value)
+                    @foreach (['Company' => $job->company, 'Category' => $job->category->label(), 'Job type' => $job->job_type->label(), 'Work mode' => $job->work_mode->label(), 'Level' => $job->experience_level->label(), 'Experience' => $job->experience, 'Salary' => $job->salaryLabel() ?? 'Not disclosed'] as $label => $value)
                         @continue(! $value)
                         <div class="flex justify-between gap-4 border-b border-ink-50 pb-3 last:border-0 last:pb-0">
                             <dt class="text-ink-400">{{ $label }}</dt>

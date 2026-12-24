@@ -7,7 +7,10 @@ use App\Enums\JobCategory;
 use App\Enums\JobType;
 use App\Enums\ReviewStatus;
 use App\Enums\WorkMode;
+use App\Services\CityNames;
 use App\Services\JobPlaces;
+use App\Services\SalaryText;
+use App\Services\SearchText;
 use Database\Factories\JobListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -51,6 +54,7 @@ class JobListing extends Model
             'hidden_at' => 'datetime',
             'edited_at' => 'datetime',
             'is_india' => 'boolean',
+            'is_copy' => 'boolean',
             'rank_score' => 'integer',
             'views' => 'integer',
             'apply_clicks' => 'integer',
@@ -249,11 +253,20 @@ class JobListing extends Model
     }
 
     /**
-     * Jobs shown on the site. The age check keeps expired jobs off the site even before `jobs:expire` has
-     * switched them off.
+     * Jobs shown in lists and counts: live jobs, without the extra copies of a job its boards list several times.
      */
     #[Scope]
     protected function active(Builder $query): void
+    {
+        $query->live()->where($query->qualifyColumn('is_copy'), false);
+    }
+
+    /**
+     * Jobs with a working page, copies included. The age check keeps expired jobs off the site even before
+     * `jobs:expire` has switched them off.
+     */
+    #[Scope]
+    protected function live(Builder $query): void
     {
         $query->where($query->qualifyColumn('is_active'), true)->postedSince(self::oldestLiveDate());
     }
@@ -320,7 +333,9 @@ class JobListing extends Model
             $query->whereIn('location', app(JobPlaces::class)->locations($place));
         } elseif ($location !== '') {
             $query->where(function (Builder $inner) use ($location) {
-                $inner->where('location', 'like', "%{$location}%");
+                foreach (CityNames::spellings($location) as $spelling) {
+                    $inner->orWhere('location', 'like', '%'.SearchText::withoutWildcards($spelling).'%');
+                }
                 if (Str::contains(Str::lower($location), 'remote')) {
                     $inner->orWhere('work_mode', WorkMode::Remote);
                 }
@@ -390,6 +405,14 @@ class JobListing extends Model
         }
 
         $query->orderByDesc('rank_score')->latest('posted_at')->latest('id');
+    }
+
+    /**
+     * The salary as shown to visitors: bare numbers from a source get thousands separators.
+     */
+    public function salaryLabel(): ?string
+    {
+        return SalaryText::format($this->salary);
     }
 
     /**

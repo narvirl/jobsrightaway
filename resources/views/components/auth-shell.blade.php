@@ -1,7 +1,7 @@
 @props(['title', 'subtitle' => null])
 
 <x-layout :title="$title" robots="noindex, follow" :ads="false">
-    <div class="container-page grid min-h-[calc(100vh-68px)] items-stretch gap-0 py-10 lg:grid-cols-2 lg:py-14">
+    <div class="container-page grid grid-cols-1 min-h-[calc(100vh-68px)] items-stretch gap-0 py-10 lg:grid-cols-2 lg:py-14">
         <aside class="relative hidden overflow-hidden rounded-l-[2rem] bg-ink-950 p-12 text-white lg:flex lg:flex-col lg:justify-between">
             <div class="bg-grid absolute inset-0"></div>
             <div class="animate-float absolute -top-24 -left-24 size-96 rounded-full bg-brand-600/40 blur-[100px]"></div>

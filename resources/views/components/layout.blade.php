@@ -138,7 +138,7 @@
         $isIndia = request()->route('landing') === 'jobs-in-india';
     @endphp
     <header class="sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-xl">
-        <div class="container-page flex h-[68px] items-center gap-8">
+        <div class="container-page flex h-[68px] items-center gap-4 sm:gap-8">
             <a href="{{ route('home') }}" class="group flex shrink-0 items-center gap-2.5" aria-label="{{ $siteName }} home">
                 <span class="relative grid size-9 place-items-center rounded-xl bg-ink-900 text-white transition group-hover:rotate-6">
                     <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 15c2 3 8 3 10-1"/></svg>
@@ -229,7 +229,7 @@
                     </details>
                 @else
                     <a href="{{ route('login') }}" class="hidden rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink-700 transition hover:bg-ink-50 sm:inline-flex">Sign in</a>
-                    <a href="{{ route('register') }}" class="btn-dark !py-2 !text-sm whitespace-nowrap">Create account</a>
+                    <a href="{{ route('register') }}" class="btn-dark !px-4 !py-2 !text-sm whitespace-nowrap sm:!px-5"><span class="sm:hidden">Sign up</span><span class="hidden sm:inline">Create account</span></a>
                 @endauth
 
                 <button type="button" data-toggle="#mobile-nav" class="grid size-10 place-items-center rounded-full text-ink-700 hover:bg-ink-50 lg:hidden" aria-label="Open menu" aria-expanded="false">
@@ -239,7 +239,7 @@
         </div>
 
         <nav id="mobile-nav" class="hidden border-t border-ink-100 bg-white lg:hidden" aria-label="Mobile">
-            <div class="container-page grid gap-1 py-3 text-sm font-semibold text-ink-700">
+            <div class="container-page grid grid-cols-1 gap-1 py-3 text-sm font-semibold text-ink-700">
                 <a href="{{ route('jobs.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Find Jobs</a>
                 <a href="{{ route('companies.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Companies</a>
                 <a href="{{ app(\App\Services\LandingPages::class)->url(['mode' => ['remote']]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Remote Jobs</a>
@@ -276,7 +276,7 @@
     @endif
 
     <footer class="mt-8 bg-ink-950 text-white/60">
-        <div class="container-page grid gap-10 py-14 md:grid-cols-5">
+        <div class="container-page grid grid-cols-1 gap-10 py-14 md:grid-cols-5">
             <div class="md:col-span-2">
                 <p class="font-display text-2xl font-extrabold text-white">jobs<span class="text-lime-accent">right</span>away</p>
                 <p class="mt-3 max-w-sm text-sm leading-6">Fresh roles from hundreds of company career pages, job boards and employers who post here directly, refreshed every day. Free for job seekers and employers, always.</p>

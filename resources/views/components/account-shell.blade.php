@@ -21,7 +21,7 @@
         </div>
     </div>
 
-    <div class="container-page grid gap-8 py-8 lg:grid-cols-12">
+    <div class="container-page grid grid-cols-1 gap-8 py-8 lg:grid-cols-12">
         <nav class="lg:col-span-3" aria-label="Account">
             <ul class="scrollbar-none flex gap-1 overflow-x-auto lg:sticky lg:top-24 lg:flex-col">
                 @foreach ($links as [$route, $label, $icon])

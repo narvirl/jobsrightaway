@@ -60,6 +60,36 @@ class JobClassifier
     ];
 
     /**
+     * Title words of jobs outside tech ("Director, Beauty & Personal Care", "Construction Project Manager").
+     *
+     * @var list<string>
+     */
+    private const NON_TECH_WORDS = [
+        'beauty', 'personal care', 'cosmetics', 'fashion', 'apparel', 'jewellery', 'jewelry', 'real estate', 'property manager', 'facilities',
+        'construction', 'civil', 'structural', 'mechanical', 'hvac', 'plumbing', 'site engineer', 'quantity surveyor', 'manufacturing', 'chemical',
+        'medical', 'clinical', 'hospital', 'nurse', 'nursing', 'pharmacy', 'dental', 'healthcare assistant', 'hotel', 'restaurant', 'housekeeping',
+        'food', 'beverage', 'retail', 'store manager', 'warehouse', 'payroll', 'human resources', 'hr', 'talent acquisition', 'oil and gas', 'mining',
+    ];
+
+    /**
+     * Title words that keep a job in tech even next to one of the words above ("Healthcare Software Project Manager").
+     *
+     * @var list<string>
+     */
+    private const TECH_WORDS = [
+        'software', 'developer', 'programmer', 'engineering manager', 'technology', 'technical lead', 'tech lead', 'tech', 'it', 'digital', 'data',
+        'platform', 'cloud', 'devops', 'automation', 'systems', 'application', 'applications', 'erp', 'sap', 'saas', 'cto', 'cio', 'full stack',
+        'fullstack', 'frontend', 'backend', 'web', 'embedded', 'firmware', 'fintech', 'healthtech', 'ecommerce', 'e-commerce', 'product manager', 'product owner',
+    ];
+
+    /**
+     * Categories whose keywords ("manager", "engineer", "testing") also appear in jobs outside tech.
+     *
+     * @var list<JobCategory>
+     */
+    private const BROAD_CATEGORIES = [JobCategory::Management, JobCategory::Engineering, JobCategory::Qa, JobCategory::Product];
+
+    /**
      * Location words that mark a job as based in India.
      *
      * @var list<string>
@@ -78,10 +108,14 @@ class JobClassifier
 
     /**
      * Ordering weight for the "Recommended" sort: remote or India-based first, then the
-     * priority roles (mobile/Flutter, AI, management), then senior and lead positions.
+     * priority roles (mobile/Flutter, AI, management), then senior and lead positions. Jobs outside tech come last.
      */
     public function rankScore(WorkMode $workMode, bool $isIndia, JobCategory $category, ExperienceLevel $level): int
     {
+        if ($category === JobCategory::Other) {
+            return 0;
+        }
+
         return ($workMode === WorkMode::Remote || $isIndia ? 4 : 0)
             + ($category->isPriority() ? 2 : 0)
             + (in_array($level, [ExperienceLevel::Senior, ExperienceLevel::Lead], true) ? 1 : 0);
@@ -165,20 +199,35 @@ class JobClassifier
     public function category(string $title, string $tags = ''): JobCategory
     {
         $titleOnly = Str::lower($title);
-        $withTags = Str::lower($title.' '.$tags);
+        // A manager's title says more than the tags of the search that found it ("Project Manager" tagged android).
+        $isManager = $this->mentions($titleOnly, JobCategory::Management->keywords());
+        $withTags = $isManager ? $titleOnly : Str::lower($title.' '.$tags);
 
         foreach (self::CATEGORY_PRIORITY as $category) {
             // Feeds tag many unrelated jobs "ai" or "management", so these two trust the title alone.
             $haystack = in_array($category, [JobCategory::Ai, JobCategory::Management], true) ? $titleOnly : $withTags;
 
-            foreach ($category->keywords() as $keyword) {
-                if (preg_match('/(?<![a-z])'.preg_quote($keyword, '/').'(?![a-z])/', $haystack)) {
-                    return $category;
-                }
+            if ($this->mentions($haystack, $category->keywords())) {
+                return in_array($category, self::BROAD_CATEGORIES, true) && $this->isOutsideTech($titleOnly) ? JobCategory::Other : $category;
             }
         }
 
         return JobCategory::Other;
+    }
+
+    private function isOutsideTech(string $title): bool
+    {
+        return $this->mentions($title, self::NON_TECH_WORDS) && ! $this->mentions($title, self::TECH_WORDS);
+    }
+
+    /**
+     * Whether the lower-case text contains any of the words as a whole word.
+     *
+     * @param  list<string>  $words
+     */
+    private function mentions(string $text, array $words): bool
+    {
+        return preg_match('/(?<![a-z])(?:'.implode('|', array_map(fn (string $word) => preg_quote($word, '/'), $words)).')(?![a-z])/', $text) === 1;
     }
 
     /**

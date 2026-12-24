@@ -41,7 +41,8 @@ document.querySelectorAll('form[data-autosubmit]').forEach((form) => {
             if ((field.type === 'search' || field.type === 'text' || field.tagName === 'SELECT') && !field.value) {
                 field.disabled = true;
             }
-            if (field.name === 'sort' && field.value === 'newest') {
+            // Picking a different order must always reach the server, so only the current default is left out.
+            if (field.name === 'sort' && field.value === form.dataset.defaultSort) {
                 field.disabled = true;
             }
         });

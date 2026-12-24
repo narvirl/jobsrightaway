@@ -1,7 +1,7 @@
 <x-account-shell title="Settings" :subtitle="auth()->user()->email">
     <section class="card p-6 sm:p-8">
         <h2 class="text-lg font-extrabold">Change password</h2>
-        <form method="POST" action="{{ route('account.password') }}" class="mt-6 grid gap-5 sm:grid-cols-3">
+        <form method="POST" action="{{ route('account.password') }}" class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
             @csrf
             @method('PUT')
             <div>
