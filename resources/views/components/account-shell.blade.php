@@ -10,7 +10,7 @@
     ];
 @endphp
 
-<x-layout :title="$title" robots="noindex, nofollow">
+<x-layout :title="$title" robots="noindex, nofollow" :ads="false">
     <div class="border-b border-ink-100 bg-white">
         <div class="container-page flex items-center gap-4 py-8">
             <span class="grid size-14 place-items-center rounded-2xl bg-brand-600 font-display text-xl font-extrabold text-white">{{ auth()->user()->initials() }}</span>

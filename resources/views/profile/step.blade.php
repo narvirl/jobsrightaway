@@ -2,7 +2,7 @@
     $value = fn (string $field, $default = null) => old($field, data_get($draft, "step{$step}.{$field}", data_get($draft, "prefill{$step}.{$field}", $default)));
 @endphp
 
-<x-layout :title="'Job alerts · '.$steps[$step]['title']" robots="noindex, nofollow">
+<x-layout :title="'Job alerts · '.$steps[$step]['title']" robots="noindex, nofollow" :ads="false">
     <section class="relative overflow-hidden bg-ink-950 pt-8 pb-28 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -top-40 right-0 size-[26rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
@@ -70,10 +70,6 @@
                     </div>
                 </form>
             </div>
-
-            <div class="mt-10">
-                <x-ad-slot placement="in-article" />
-            </div>
         </div>
 
         <aside class="space-y-6 lg:col-span-4">
@@ -97,7 +93,6 @@
                     <li class="flex gap-3"><span class="text-lg">🔒</span> Never sold. Unsubscribe in one click.</li>
                 </ul>
             </div>
-            <div class="lg:sticky lg:top-24"><x-ad-slot placement="rectangle" /></div>
         </aside>
     </div>
 </x-layout>

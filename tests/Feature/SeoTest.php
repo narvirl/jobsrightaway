@@ -140,8 +140,8 @@ class SeoTest extends TestCase
 
     public function test_company_pages_are_indexed_once_they_have_enough_jobs(): void
     {
-        JobListing::factory()->count(3)->create(['company' => 'Acme']);
-        JobListing::factory()->create(['company' => 'Tiny Co']);
+        JobListing::factory()->count(10)->create(['company' => 'Acme']);
+        JobListing::factory()->count(9)->create(['company' => 'Tiny Co']);
 
         $this->get(route('jobs.index', ['company' => 'Acme']))
             ->assertOk()
@@ -230,8 +230,8 @@ class SeoTest extends TestCase
 
         $pages = [
             route('home'), route('jobs.index'), route('landing', 'data-jobs'), route('landing', 'remote-flutter-jobs'), route('jobs.show', $job),
-            route('companies.index'), route('about'), route('contact'), route('privacy'), route('terms'), route('employer.create'),
-            route('help.index'), route('help.show', 'how-to-apply-for-a-job'),
+            route('companies.index'), route('about'), route('trends'), route('contact'), route('privacy'), route('terms'), route('employer.create'),
+            route('help.index'), route('help.show', 'how-to-apply-for-a-job'), route('help.show', 'tech-jobs-in-germany-for-foreigners'),
         ];
 
         foreach ($pages as $url) {

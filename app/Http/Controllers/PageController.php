@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\HiringTrends;
 use Illuminate\View\View;
 
 class PageController extends Controller
@@ -9,6 +10,11 @@ class PageController extends Controller
     public function about(): View
     {
         return view('pages.about');
+    }
+
+    public function trends(HiringTrends $trends): View
+    {
+        return view('pages.trends', ['trends' => $trends->all()]);
     }
 
     public function contact(): View

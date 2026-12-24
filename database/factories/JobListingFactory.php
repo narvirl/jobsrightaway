@@ -40,12 +40,20 @@ class JobListingFactory extends Factory
             'experience_level' => ExperienceLevel::Mid,
             'category' => JobCategory::Engineering,
             'salary' => null,
-            'description' => fake()->paragraphs(4, true),
+            'description' => fake()->paragraphs(12, true),
             'apply_url' => fake()->url(),
             'posted_at' => now()->subDays(fake()->numberBetween(0, 20))->toDateString(),
             'last_seen_at' => now(),
             'is_active' => true,
         ];
+    }
+
+    /**
+     * A job whose source only shared a short teaser.
+     */
+    public function teaserOnly(): static
+    {
+        return $this->state(fn () => ['description' => fake()->text(200)]);
     }
 
     public function inactive(): static

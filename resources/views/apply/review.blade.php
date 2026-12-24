@@ -1,4 +1,4 @@
-<x-layout :title="'Apply: '.$job->title" robots="noindex, nofollow">
+<x-layout :title="'Apply: '.$job->title" robots="noindex, nofollow" :ads="false">
     <section class="relative overflow-hidden bg-ink-950 pt-8 pb-28 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="absolute -top-40 right-0 size-[26rem] rounded-full bg-brand-600/40 blur-[120px]"></div>
@@ -46,11 +46,9 @@
                 </dl>
                 <div class="flex flex-col gap-4 border-t border-ink-100 bg-ink-50/60 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
                     <p class="text-xs text-ink-500">Your details aren’t sent to {{ $job->company }}. You’ll finish your application on their site.</p>
-                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" data-apply-ad class="btn-primary shrink-0 px-8 py-3.5 text-base">Continue to {{ \Illuminate\Support\Str::limit($job->company, 24) }} ↗</a>
+                    <a href="{{ route('jobs.go', $job) }}" target="_blank" rel="noopener nofollow" class="btn-primary shrink-0 px-8 py-3.5 text-base">Continue to {{ \Illuminate\Support\Str::limit($job->company, 24) }} ↗</a>
                 </div>
             </div>
-
-            <div class="mt-10"><x-ad-slot placement="in-article" /></div>
         </div>
 
         <aside class="space-y-6 lg:col-span-4">
@@ -65,7 +63,6 @@
                     <x-save-button :job="$job" />
                 </div>
             </div>
-            <div class="lg:sticky lg:top-24"><x-ad-slot placement="rectangle" /></div>
         </aside>
     </div>
 </x-layout>

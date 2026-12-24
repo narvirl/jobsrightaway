@@ -102,7 +102,7 @@ class SeoController extends Controller
     public function index(): Response
     {
         $xml = Cache::remember('sitemap.index', 3600, function () {
-            $jobCount = JobListing::active()->count();
+            $jobCount = JobListing::active()->indexable()->count();
             $lastmod = JobListing::active()->max('updated_at');
 
             return view('sitemap.index', [
@@ -128,6 +128,7 @@ class SeoController extends Controller
                 ['loc' => route('companies.index'), 'lastmod' => $jobsChanged, 'priority' => '0.7', 'changefreq' => 'daily'],
                 ['loc' => route('employer.create'), 'lastmod' => $pageChanged('employer.create'), 'priority' => '0.5', 'changefreq' => 'monthly'],
                 ['loc' => route('help.index'), 'lastmod' => $helpCenter->lastUpdated()->toAtomString(), 'priority' => '0.6', 'changefreq' => 'monthly'],
+                ['loc' => route('trends'), 'lastmod' => $jobsChanged, 'priority' => '0.8', 'changefreq' => 'daily'],
                 ['loc' => route('about'), 'lastmod' => $pageChanged('about'), 'priority' => '0.3', 'changefreq' => 'monthly'],
                 ['loc' => route('contact'), 'lastmod' => $pageChanged('contact'), 'priority' => '0.3', 'changefreq' => 'monthly'],
                 ['loc' => route('privacy'), 'lastmod' => $pageChanged('privacy'), 'priority' => '0.2', 'changefreq' => 'monthly'],
@@ -156,7 +157,7 @@ class SeoController extends Controller
                 ->where('company', '!=', 'Confidential')
                 ->selectRaw('company, count(*) as total, max(updated_at) as latest')
                 ->groupBy('company')
-                ->havingRaw('count(*) >= ?', [LandingPages::MIN_INDEXABLE_JOBS])
+                ->havingRaw('count(*) >= ?', [LandingPages::MIN_INDEXABLE_COMPANY_JOBS])
                 ->orderByDesc('total')
                 ->limit(self::MAX_COMPANY_PAGES)
                 ->get()
@@ -174,6 +175,7 @@ class SeoController extends Controller
     {
         $xml = Cache::remember("sitemap.jobs.{$page}", 3600, function () use ($page) {
             $jobs = JobListing::active()
+                ->indexable()
                 ->orderBy('id')
                 ->forPage($page, self::JOBS_PER_SITEMAP)
                 ->get(['slug', 'updated_at']);
@@ -214,6 +216,7 @@ class SeoController extends Controller
             $link('Jobs in India', route('landing', 'jobs-in-india'), 'roles based in Indian cities'),
             $link('Jobs posted today', route('jobs.index', ['posted' => 1]), 'only the newest listings'),
             $link('Internships', route('landing', 'internships'), 'internship roles'),
+            $link('Hiring trends', route('trends'), 'live figures from every listing: open roles by field, remote share, published salaries, top skills and countries'),
             $link('Companies hiring', route('companies.index'), 'employers with open roles'),
             $link('Job alerts', route('profile.step', 1), 'free daily or weekly emails matched to your skills'),
             $link('Post a job', route('employer.create'), 'free job posting for employers'),

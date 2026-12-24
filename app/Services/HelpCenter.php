@@ -10,8 +10,14 @@ use Illuminate\Support\Carbon;
  */
 class HelpCenter
 {
+    public const TOPIC_SITE = 'site';
+
+    public const TOPIC_CAREER = 'career';
+
     /**
-     * @return array<string, array{slug: string, question: string, title: string, description: string, answer: string, keyword: string, related: array<int, string>, published: string, updated: string, cta: array{label: string, route: string, params: array<string, mixed>}, faqs: array<int, array{question: string, answer: string}>}>
+     * Every article: questions about the site first, then the career guides.
+     *
+     * @return array<string, array{slug: string, topic: string, question: string, title: string, description: string, answer: string, keyword: string, related: array<int, string>, published: string, updated: string, cta: array{label: string, route: string, params: array<string, mixed>}, faqs: array<int, array{question: string, answer: string}>}>
      */
     public function all(): array
     {
@@ -120,11 +126,22 @@ class HelpCenter
             ],
         ];
 
-        return collect($articles)->keyBy('slug')->all();
+        return collect([
+            ...array_map(fn (array $article) => [...$article, 'topic' => self::TOPIC_SITE], $articles),
+            ...array_map(fn (array $guide) => [...$guide, 'topic' => self::TOPIC_CAREER], (new CareerGuides)->all()),
+        ])->keyBy('slug')->all();
     }
 
     /**
-     * @return array{slug: string, question: string, title: string, description: string, answer: string, keyword: string, related: array<int, string>, published: string, updated: string, cta: array{label: string, route: string, params: array<string, mixed>}, faqs: array<int, array{question: string, answer: string}>}|null
+     * @return array<string, array<string, mixed>>
+     */
+    public function byTopic(string $topic): array
+    {
+        return array_filter($this->all(), fn (array $article) => $article['topic'] === $topic);
+    }
+
+    /**
+     * @return array{slug: string, topic: string, question: string, title: string, description: string, answer: string, keyword: string, related: array<int, string>, published: string, updated: string, cta: array{label: string, route: string, params: array<string, mixed>}, faqs: array<int, array{question: string, answer: string}>}|null
      */
     public function find(string $slug): ?array
     {

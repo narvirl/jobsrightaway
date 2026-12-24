@@ -1,4 +1,4 @@
-<x-layout title="Job alerts" robots="noindex, nofollow">
+<x-layout title="Job alerts" robots="noindex, nofollow" :ads="false">
     <section class="relative overflow-hidden bg-ink-950 py-20 text-white">
         <div class="bg-grid absolute inset-0"></div>
         <div class="container-page relative max-w-xl text-center">

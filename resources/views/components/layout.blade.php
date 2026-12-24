@@ -7,6 +7,7 @@
     'image' => null,
     'imageAlt' => null,
     'analyticsEvents' => [],
+    'ads' => true,
 ])
 
 @php
@@ -116,11 +117,10 @@
     </script>
     @if (config('ads.adsense_client'))
         <meta name="google-adsense-account" content="{{ config('ads.adsense_client') }}">
-        <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
-        <script>loadAfterPageLoad('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}', true);</script>
-    @endif
-    @if (config('ads.provider') === 'adsterra' && config('ads.adsterra.apply_link'))
-        <meta name="apply-ad" content="{{ config('ads.adsterra.apply_link') }}">
+        @if ($ads)
+            <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
+            <script>loadAfterPageLoad('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('ads.adsense_client') }}', true);</script>
+        @endif
     @endif
     @include('partials.google-analytics', ['events' => $analyticsEvents])
     {{ $head ?? '' }}
@@ -182,6 +182,8 @@
                                     <li><a href="{{ app(\App\Services\LandingPages::class)->url(['posted' => 1]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Posted today</a></li>
                                     <li><a href="{{ app(\App\Services\LandingPages::class)->url(['type' => ['internship']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Internships</a></li>
                                     <li><a href="{{ app(\App\Services\LandingPages::class)->url(['type' => ['contract']]) }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Contract</a></li>
+                                    <li><a href="{{ route('help.index') }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Career guides</a></li>
+                                    <li><a href="{{ route('trends') }}" class="block rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">Hiring trends</a></li>
                                 </ul>
                             </div>
                         </div>
@@ -243,6 +245,8 @@
                 <a href="{{ app(\App\Services\LandingPages::class)->url(['mode' => ['remote']]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Remote Jobs</a>
                 <a href="{{ app(\App\Services\LandingPages::class)->url(['india' => 1]) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Jobs in India</a>
                 <a href="{{ route('home') }}#categories" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Browse categories</a>
+                <a href="{{ route('help.index') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Career guides</a>
+                <a href="{{ route('trends') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Hiring trends</a>
                 <a href="{{ $user ? route('account.profile').'#alerts' : route('profile.step', 1) }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Job alerts</a>
                 <a href="{{ route('employer.create') }}" class="rounded-lg px-3 py-2.5 hover:bg-ink-50">Post a job (free)</a>
                 @guest
@@ -265,9 +269,11 @@
         {{ $slot }}
     </main>
 
-    <div class="container-page mt-16">
-        <x-ad-slot placement="footer" />
-    </div>
+    @if ($ads)
+        <div class="container-page mt-16">
+            <x-ad-slot placement="footer" />
+        </div>
+    @endif
 
     <footer class="mt-8 bg-ink-950 text-white/60">
         <div class="container-page grid gap-10 py-14 md:grid-cols-5">
@@ -294,10 +300,11 @@
             <div>
                 <p class="mb-3 text-sm font-semibold text-white">Help &amp; guides</p>
                 <ul class="space-y-2 text-sm">
-                    @foreach (app(\App\Services\HelpCenter::class)->all() as $helpArticle)
+                    @foreach (app(\App\Services\HelpCenter::class)->byTopic(\App\Services\HelpCenter::TOPIC_SITE) as $helpArticle)
                         <li><a class="hover:text-white" href="{{ route('help.show', $helpArticle['slug']) }}">{{ $helpArticle['title'] }}</a></li>
                     @endforeach
-                    <li><a class="hover:text-white" href="{{ route('help.index') }}">All help articles</a></li>
+                    <li><a class="hover:text-white" href="{{ route('help.index') }}">Career guides and help</a></li>
+                    <li><a class="hover:text-white" href="{{ route('trends') }}">Hiring trends</a></li>
                 </ul>
             </div>
             <div>
@@ -321,6 +328,5 @@
         </div>
     </footer>
 
-    <x-ad-anchor />
 </body>
 </html>

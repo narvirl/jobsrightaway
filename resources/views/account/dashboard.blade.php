@@ -52,8 +52,6 @@
         </div>
     </section>
 
-    <div class="mt-8"><x-ad-slot placement="leaderboard" /></div>
-
     <div class="mt-8 grid gap-6 xl:grid-cols-2">
         <section class="card p-6">
             <h2 class="text-lg font-extrabold">Recently saved</h2>

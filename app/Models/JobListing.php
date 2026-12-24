@@ -63,6 +63,12 @@ class JobListing extends Model
         return 'slug';
     }
 
+    /**
+     * Characters (about 100 words) a description needs for the job page to be indexed and carry ads.
+     * Many job boards only share a teaser of 150 to 300 characters.
+     */
+    public const MIN_FULL_DESCRIPTION_LENGTH = 600;
+
     /** Source name for jobs employers post on the site (scraped jobs keep their board's name). */
     public const DIRECT_SOURCE = 'direct';
 
@@ -143,6 +149,28 @@ class JobListing extends Model
     public function isLive(): bool
     {
         return (bool) $this->is_active && ! $this->isPastMaxAge();
+    }
+
+    /**
+     * The first live listing of this same job (title, company and location), which may be this one.
+     * Boards often list one opening several times; the copies point search engines at the first.
+     */
+    public function firstCopy(): self
+    {
+        return static::query()->active()->withFullDescription()
+            ->where('company', $this->company)
+            ->where('title', $this->title)
+            ->where('location', $this->location)
+            ->orderBy('id')
+            ->first() ?? $this;
+    }
+
+    /**
+     * Whether the source gave enough of the job description for the page to stand on its own.
+     */
+    public function hasFullDescription(): bool
+    {
+        return mb_strlen((string) $this->description) >= self::MIN_FULL_DESCRIPTION_LENGTH;
     }
 
     /**
@@ -228,6 +256,29 @@ class JobListing extends Model
     protected function active(Builder $query): void
     {
         $query->where($query->qualifyColumn('is_active'), true)->postedSince(self::oldestLiveDate());
+    }
+
+    /**
+     * Jobs whose description is long enough for their page to be indexed (see hasFullDescription).
+     */
+    #[Scope]
+    protected function withFullDescription(Builder $query): void
+    {
+        // MySQL's LENGTH() counts bytes; CHAR_LENGTH() counts characters like SQLite's LENGTH() and mb_strlen().
+        $length = $query->getConnection()->getDriverName() === 'sqlite' ? 'length' : 'char_length';
+
+        $query->whereRaw("{$length}({$query->qualifyColumn('description')}) >= ?", [self::MIN_FULL_DESCRIPTION_LENGTH]);
+    }
+
+    /**
+     * Jobs whose own page belongs in search engines: a full description, and only the first of any copies.
+     */
+    #[Scope]
+    protected function indexable(Builder $query): void
+    {
+        $query->whereIn($query->qualifyColumn('id'), static::query()->active()->withFullDescription()
+            ->selectRaw('min(id)')
+            ->groupBy('company', 'title', 'location'));
     }
 
     /**
