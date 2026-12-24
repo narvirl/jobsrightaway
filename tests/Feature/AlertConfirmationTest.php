@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\WorkMode;
 use App\Mail\ConfirmAlerts;
 use App\Mail\JobAlert;
 use App\Models\JobListing;
@@ -27,7 +28,7 @@ class AlertConfirmationTest extends TestCase
     {
         $this->signUpForAlerts('ada@example.com');
         $profile = JobProfile::sole();
-        $job = JobListing::factory()->create(['title' => 'Laravel Developer', 'posted_at' => now()->toDateString()]);
+        $job = JobListing::factory()->create(['title' => 'Laravel Developer', 'work_mode' => WorkMode::Remote, 'posted_at' => now()->toDateString()]);
         $job->skills()->attach(Skill::create(['name' => 'Laravel', 'slug' => 'laravel']));
 
         $this->get(route('profile.done', $profile))->assertSee('One step left');
